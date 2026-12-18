@@ -1,4 +1,4 @@
-import {lineup} from './motor.js'
+import {lineup,carrera} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
 import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
@@ -22,8 +22,12 @@ export const setup=[
     corner:10.1,aero:.000089,delivery:.235,spring:.873,brakes:.646,lock:.524,boost:.941}
 ]
 
+const carreraSetup={...setup[0],drive:0,front:.394,redline:7500,
+  gears:[65,108,155,201,252,304,371,465],delivery:.128,corner:10.8,aero:.000102}
+export function config(s){return s.car===carrera?carreraSetup:setup[s.carId]}
+
 export function setRatio(s,snap){
-  const cfg=setup[s.carId]
+  const cfg=config(s)
   const gears=cfg.gears
   const speed=s.kmh
   let next=s.vel<-.08||s.reverseHold>.39?-1:clamp(s.gear,1,gears.length)
@@ -163,7 +167,7 @@ export function resetChassis(s){
 // Relative yaw rotates the body from the centreline tangent. Turning on a
 // banked curve changes this tangent even with both wheels pointed straight.
 export function stepChassis(s,input,dt){
-  const cfg=setup[s.carId],car=lineup[s.carId]
+  const cfg=config(s),car=s.car??lineup[s.carId]
   const auto=s.autopilot,tour=s.assist==='tour'
   const pilot=auto||tour
   const hand=s.wrecked?0:clamp(+input.hand||0,0,1)
@@ -356,7 +360,7 @@ function spring(s,position,velocity,target,stiffness,halfDamping,rate,dt,lo,hi){
 }
 
 export function suspension(s,dt){
-  const cfg=setup[s.carId]
+  const cfg=config(s)
   const ride=s.ride,rate=cfg.spring
   const wingG=ride.wingDownN/(s.car.weight*GRAVITY)
   const pitch=clamp(s.ax*(cfg.height*.00621)+ride.pitch+.015*wingG,-.048,.033)

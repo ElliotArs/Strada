@@ -2,9 +2,9 @@ import {climate} from './climate.js'
 import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
-import {lineup} from './motor.js'
+import {lineup,garageCars} from './motor.js'
 import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
-import {setup,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
+import {config,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
 import {resetTraffic,updateTraffic,cruiseControls} from './traffic.js'
 import {scoreRace} from './race.js'
@@ -41,11 +41,13 @@ export class Drive {
     // (lateral metres, distance metres), returns a 0..1 standing water mask.
     this.sampleWater=null
     this.carId=0
+    this.slot=0
     this.mode='drive'
     this.reset()
   }
-  select(i){
-    const changed=i!==this.carId
+  select(slot){
+    const i=garageCars[slot].chassis??slot
+    const changed=slot!==this.slot
     if(changed&&this.competing&&this.started&&!this.finished)return
     if(changed&&!this.racing){
       // A replacement body keeps the road position and wheel motion.
@@ -58,6 +60,7 @@ export class Drive {
       this.incident=null
       this.contact=null
     }
+    this.slot=slot
     this.carId=i
     if(this.competing&&this.race)this.race.player.carId=i
     if(changed)resetRide(this)
@@ -76,11 +79,11 @@ export class Drive {
     if(this.weather!=null)climate(this,this.weather,d)
     resetChassis(this)
     resetTraffic(this,d)
-    this.select(this.carId)
+    this.select(this.slot)
     this.updateTraffic(0)
   }
-  get car(){return lineup[this.carId]}
-  get maxRPM(){return setup[this.carId].redline}
+  get car(){return garageCars[this.slot]??lineup[this.carId]}
+  get maxRPM(){return config(this).redline}
   get kmh(){return abs(this.vel)*3.6}
   get timing(){return this.runTime+this.penalty}
   get racing(){return this.mode==='trial'}

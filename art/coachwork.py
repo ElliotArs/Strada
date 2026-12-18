@@ -1,3 +1,4 @@
+# Carrera export: blender -b --factory-startup --python art/coachwork.py -- carrera body
 """Build the three Verona sports cars and their traffic variants in Blender.
 
 Model space uses metres, X across, +Y forward and Z up. Blender 5.2 example
@@ -859,7 +860,10 @@ def glasshouse():
 
 # Machine lettering is drawn from centre lines by hand. Keep glyphs as geometry so
 # that the raised enamel catches the light on the rear casting.
+carrera='carrera' in args
 GLYPHS={
+    'H':(((0,0),(0,1)),((0,.5),(1,.5)),((1,0),(1,1))),
+    '9':(((0,.05),(.65,0),(.93,.1),(1,.29),(1,.816),(.85,1),(.15,1),(0,.816),(0,.61),(.15,.48),(.85,.48),(1,.61)),),
     'V':(((0,1),(.41,.03),(.49,0),(.56,.03),(1,1)),),
     'E':(((1,1),(0,1),(0,0),(1,0)),((0,.49),(.82,.49))),
     'R':(((0,0),(0,1),(.79,1),(.94,.96),(1,.88),(1,.63),(.97,.57),(.89,.51),(.77,.49),(0,.49)),((.51,.49),(1,0))),
@@ -956,7 +960,7 @@ def registration():
     if lod:
         block('20 · Plate surround',pt(0,z,-.012),(.543,.025,.139),PIANO)
         block('20 · Number plate',pt(0,z),(.51,.024,.115),IVORY)
-        legend('20 · Registration',('VR 518 CS','VR 702 FR','VR 362 ST')[car],lambda x,y,d:(x,tail+offset-.014,y),0,z-.002,.072,.036,.051,.0095,DARK)
+        legend('20 · Registration',('ST 911 CA' if carrera else 'VR 518 CS','VR 702 FR','VR 362 ST')[car],lambda x,y,d:(x,tail+offset-.014,y),0,z-.002,.072,.036,.051,.0095,DARK)
         for side in (-1,1):
             block('20 · Country band',pt(.234*side,z,.014),(.039,.003,.114),BLUE)
         return
@@ -967,7 +971,7 @@ def registration():
         plate('20 · Plate country band',rect(.235*s,z,.038,.108,.004,3),lambda x,y,d:pt(x,y,d+.007),BLUE,.002,0)
         lathe('20 · Securing bolt',pt(s*.169,z+.046,.007),'y',[(0,.0045),(.0018,.004),(.002,.0005)],STEEL,8)
         lathe('20 · Star bolt head',pt(s*.169,z+.046,.0091),'y',[(0,.002),(.0002,.0002)],DARK,5)
-    legend('20 · Registration',('VR 518 CS','VR 702 FR','VR 362 ST')[car],
+    legend('20 · Registration',('ST 911 CA' if carrera else 'VR 518 CS','VR 702 FR','VR 362 ST')[car],
            lambda x,y,d:pt(x,y,.00825+d),0,z-.002,.072,.036,.051,.0092,DARK,stamped=True)
     legend('20 · Country','I',lambda x,y,d:pt(x,y,.008+d),-.235,z-.024,.026,.008,.01,.004,IVORY)
     legend('20 · Province','VR',lambda x,y,d:pt(x,y,.008+d),.235,z-.022,.016,.009,.014,.0026,IVORY)
@@ -1092,13 +1096,13 @@ def corsaLights():
             grid('21 · Reversing lamp  /  divider',[-.0009,.0009],[-.623,.623],
                  lambda q,v:reverse(x+q,v,.0117),PIANO,rev=s<0)
     if lod:
-        legend('22 · Casting','VERONA',lambda x,z,d:lens(x,z,.029+d),0,.678,.0255,.046,.099,.0068,IVORY)
-        legend('22 · Designation','CORSA',lambda x,z,d:onEnd(-1,x,z,.016),-.054,.563,.027,.034,.047,.0062,ALLOY,.35)
-        legend('22 · Displacement','6S',lambda x,z,d:onEnd(-1,x,z,.016),.118,.563,.033,.038,.046,.0074,IVORY,.39)
+        legend('22 · Casting','PORSCHE' if carrera else 'VERONA',lambda x,z,d:lens(x,z,.029+d),0,.678,.0255,.046,.099,.0068,IVORY)
+        legend('22 · Designation','911' if carrera else 'CORSA',lambda x,z,d:onEnd(-1,x,z,.016),0 if carrera else -.054,.563,.027,.034,.047,.0062,ALLOY,.35)
+        if not carrera:legend('22 · Displacement','6S',lambda x,z,d:onEnd(-1,x,z,.016),.118,.563,.033,.038,.046,.0074,IVORY,.39)
     else:
-        legend('22 · Rear casting  /  Verona','VERONA',lambda x,z,d:lens(x,z,.009+d),0,.679,.0255,.046,.099,.0058,IVORY,raised=True)
-        legend('22 · Type designation  /  Corsa','CORSA',lambda x,z,d:onEnd(-1,x,z,.005+d),-.054,.563,.027,.034,.047,.0052,ALLOY,.35,True)
-        legend('22 · Type designation  /  6S','6S',lambda x,z,d:onEnd(-1,x,z,.005+d),.118,.563,.033,.038,.046,.0064,IVORY,.39,True)
+        legend('22 · Rear casting  /  Verona','PORSCHE' if carrera else 'VERONA',lambda x,z,d:lens(x,z,.009+d),0,.679,.0255,.046,.099,.0058,IVORY,raised=True)
+        legend('22 · Type designation  /  Corsa','911' if carrera else 'CORSA',lambda x,z,d:onEnd(-1,x,z,.005+d),0 if carrera else -.054,.563,.027,.034,.047,.0052,ALLOY,.35,True)
+        if not carrera:legend('22 · Type designation  /  6S','6S',lambda x,z,d:onEnd(-1,x,z,.005+d),.118,.563,.033,.038,.046,.0064,IVORY,.39,True)
 
 
 def liftWing():
@@ -3261,6 +3265,7 @@ def build(i,low):
     wheel()
     data=struct.pack('<4s6f',b'STR1',hub,wr,wf,-axles[0],-axles[1],-tail)+packet(body)+packet(wheels)
     path=ROOT/'public'/'models'/('%s%s.car'%(i,'-lite' if low else ''))
+    if carrera:path=path.with_name('911'+path.name[1:])
     if preview:path=ROOT/'temp'/('v'+path.name)
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_bytes(data)
@@ -3275,6 +3280,7 @@ def build(i,low):
 
 
 only=sorted({int(c) for c in args if c.isdigit()}) or [0,1,2]
+if carrera:only=[0]
 if any(i>=len(MODELS) for i in only):
     raise ValueError('Valid chassis IDs are 0, 1 and 2.')
 save_scene=('low' not in args and

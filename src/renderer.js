@@ -249,7 +249,7 @@ export class Renderer {
       car.shell.add(z)
       car.cover=z
       // The puddle pass only needs a lighter silhouette.
-      const reflector=new Motor(this.trafficData[id],this.u,common,tint)
+      const reflector=new Motor(this.trafficData[this.data[id].id],this.u,common,tint)
       reflector.traverse(o=>o.layers.set(8))
       reflector.renderOrder=-38
       pair={car,reflector}

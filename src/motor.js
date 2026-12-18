@@ -16,6 +16,10 @@ export const lineup = [
   {name:'Falco R', year:'2026', type:'Naturally aspirated V10', power:702, weight:1430, speed:335, grip:1.16, edge:1.04, tint:1},
   {name:'Strale 82', year:'1982', type:'Turbocharged V6', power:362, weight:1150, speed:278, grip:.98, edge:.955, tint:3},
 ]
+// Garage slots are independent of the three chassis and network IDs.
+export const carrera={...lineup[0],brand:'Porsche',name:'911 Carrera',type:'3.0 L twin-turbo flat six · RWD',
+  power:388,weight:1520,speed:294,grip:1.04,tint:1,chassis:0,model:'911'}
+export const garageCars=[...lineup,carrera]
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
@@ -51,8 +55,10 @@ export async function vehicleData(id,lite=false){
     g.computeBoundingSphere()
     return g
   }
+  const is911=id===carrera.model
+  if(is911)id=carrera.chassis
   const variant=id
-  const label=localVehicles[id-3]??lineup[id]?.name
+  const label=is911?carrera.name:localVehicles[id-3]??lineup[id]?.name
   return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
 }
 const vertexShader=/*glsl*/`

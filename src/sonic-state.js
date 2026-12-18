@@ -1,5 +1,5 @@
 import {binary} from './asset.js'
-import {setup} from './chassis.js'
+import {setup,config} from './chassis.js'
 import {advanceWiper} from './cockpit-weather.js'
 import {Roadside} from './sonic-sites.js'
 import {altitude,bank,blend,bridges,clamp,forests,mix,noise,smooth,terrainHeight,towns,tunnelShade} from './route.js'
@@ -142,7 +142,7 @@ export class SonicState{
     const speed=clamp(vel/65,0,1.44)
     const back=s.gear<0
     const fraction=s.shiftLength>0?s.shift/s.shiftLength:0
-    const cfg=setup[s.carId]
+    const cfg=config(s)
     p[0]=clamp(s.rpm,600,cfg.redline+200)
     p[1]=back?(s.reverseHold>.39?s.brake:0):s.throttle
     p[2]=s.driveLoad

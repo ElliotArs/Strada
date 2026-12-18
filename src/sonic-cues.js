@@ -1,7 +1,7 @@
 import {makeContacts} from './sonic-foley.js'
 import {contactFrame} from './damage-core.js'
 import {crossing} from './bays.js'
-import {setup} from './chassis.js'
+import {config} from './chassis.js'
 import {bridges,clamp,random,ranges,smooth} from './route.js'
 import {railAt} from './sonic-state.js'
 
@@ -447,7 +447,7 @@ export class AcousticCues{
     const span=ranges(s.d,bridges,11)
     const speed=abs(s.vel)
     if(!span||speed<1.6||prev==null||abs(s.d-prev)>14)return
-    const cfg=setup[s.carId]
+    const cfg=config(s)
     const pos=cfg.wb*(1-cfg.front)
     const wheels=s.ride?.wheels
     for(let i=0;i<2;i++){

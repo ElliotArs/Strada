@@ -4,7 +4,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {parseHTML} from 'linkedom'
-import {lineup,colours} from '../src/motor.js'
+import {lineup,garageCars,colours} from '../src/motor.js'
 import {Drive} from '../src/drive.js'
 import {sections,LENGTH,STAGE} from '../src/route.js'
 import {dial} from '../src/hud.js'
@@ -389,44 +389,44 @@ test('The paddle setting handles both keyboard and controller and keeps rear vie
   }
 })
 
-test('The three garage orders persist independently, with both directions and per-car restoration',async()=>{
+test('The four garage orders persist independently, with both directions and per-car restoration',async()=>{
   const a=app(),m=a.menu
   m.show('pause')
   await m.act('garage')
-  for(const id of [1,0,2]){
+  for(const id of [1,0,2,3]){
     await m.act('car-'+id)
-    assert.equal(a.game.car.tint,lineup[id].tint)
+    assert.equal(a.game.car.tint,garageCars[id].tint)
     await m.act('workshop')
     assert(m.orbit.garage)
     const previousAzimuth=m.orbit.azimuth
     key('KeyC')
     assert(Math.cos(previousAzimuth)*Math.cos(m.orbit.azimuth)<0)
     key('ArrowRight')
-    assert.equal(a.game.car.tint,(lineup[id].tint+1)%colours.length)
+    assert.equal(a.game.car.tint,(garageCars[id].tint+1)%colours.length)
     key('ArrowDown')
     for(let i=0;i<=id;i++)key('ArrowRight')
     key('ArrowDown');key('ArrowLeft')
     key('ArrowDown');key('ArrowRight')
-    assert.deepEqual(a.game.car.order,[id+1,2,1])
+    assert.deepEqual(a.game.car.order,[(id+1)%4,2,1])
     key('Escape')
     assert.equal(m.page,'garage')
     assert.equal(m.index,id)
     uniqueIds()
   }
   const b=new Strada()
-  assert.deepEqual(b.prefs.designs,[[1,2,1],[2,2,1],[3,2,1]])
+  assert.deepEqual(b.prefs.designs,[[1,2,1],[2,2,1],[3,2,1],[0,2,1]])
   await m.act('car-1')
   await m.act('workshop')
   await m.act('factory')
   assert.deepEqual(a.game.car.order,[0,0,0])
   assert.equal(a.game.car.tint,lineup[1].tint)
-  assert.deepEqual(new Strada().prefs.designs,[[1,2,1],[0,0,0],[3,2,1]])
+  assert.deepEqual(new Strada().prefs.designs,[[1,2,1],[0,0,0],[3,2,1],[0,2,1]])
 })
 test('Paint, trim and wheel preferences reject malformed storage fields',()=>{
   saved.set('strada-passo-sera-1',JSON.stringify({paints:['map',null,7],designs:[[2,1,-1],{},['2',100,2]]}))
   const p=new Strada().prefs
-  assert.deepEqual(p.paints,[lineup[0].tint,lineup[1].tint,7])
-  assert.deepEqual(p.designs,[[2,1,0],[0,0,0],[0,0,2]])
+  assert.deepEqual(p.paints,[lineup[0].tint,lineup[1].tint,7,garageCars[3].tint])
+  assert.deepEqual(p.designs,[[2,1,0],[0,0,0],[0,0,2],[0,0,0]])
 })
 
 test('The photo camera keeps its aperture and subject while cycling views',()=>{

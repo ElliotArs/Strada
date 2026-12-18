@@ -8,7 +8,7 @@ import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-
 import {OrbitGesture} from './orbit.js'
 import {lookouts} from './lookouts.js'
 import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
-import {lineup,colours} from './motor.js'
+import {garageCars,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
 import {tracks} from './audio.js'
@@ -183,7 +183,7 @@ export class Menu {
     const event=s.racing||s.competing
     const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',standings:'Standings',endRace:'Leave race',settings:'Settings',garage:'Garage',workshop:'Design',controls:'Controls',route:'The route',lookouts:'Scenic starts',viewpoint:'Travel',trial:'Time trial',finish:'Finish',splits:'Sector times',restart:'Restart',endTrial:'Leave trial',travel:'Travel',bookmark:'Continue'}
     const km=km=>(km*(p.imperial?.621371:1)).toFixed(1)+(p.imperial?' mi':' km')
-    const car=lineup[s.carId]
+    const car=garageCars[s.slot??s.carId]
     const mark=this.app.journey.option(s)
     const bookmark=mark?row('bookmark','Saved drive','pin',km(mark/1000)):''
     const times=s.sectorTimes.length?row('splits','Sector times','flag'):''
@@ -240,18 +240,18 @@ export class Menu {
       footer=hints(['nextTab','Category','Q / E'],['decrease','Less','←'],['increase','More','→'],['back','Back','Esc'])
     }
     if(this.page==='garage'){
-      const paint=p.paints[s.carId]
-      body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
+      const paint=p.paints[s.slot??s.carId]
+      body='<div class="stack"><div class="kicker">'+(car.brand??'Verona')+' &nbsp; / &nbsp; '+car.year+'</div><div class="subhead">'+car.name+'</div><div class="detail">'+car.type+'</div>'+
        stats([['Power',car.power+' hp'],['Curb weight',car.weight.toLocaleString('en-US')+' kg'],['Top speed',Math.round(car.speed*(p.imperial?.621371:1))+(p.imperial?' mph':' km/h')]])+
        '<div class="kicker">'+colours[paint][0]+'</div><div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
-       lineup.map((v,i)=>row('car-'+i,v.name,'#0'+(i+1),s.carId===i?icon('check'):'')).join('')+
+       garageCars.map((v,i)=>row('car-'+i,(v.brand?v.brand+' ':'')+v.name,'#0'+(i+1),(s.slot??s.carId)===i?icon('check'):'')).join('')+
        row('workshop','Customise','tune',icon('arrow',15))+'</div>'
       footer=hints(['decrease','Paint','←'],['increase','Paint','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='workshop'){
-      const paint=p.paints[s.carId]
-      const order=p.designs[s.carId]
-      body='<div class="stack"><div class="kicker">Verona &nbsp; / &nbsp; '+car.name+'</div><div class="subhead">'+colours[paint][0]+(order[0]===2?' &nbsp; Nº '+raceNumbers[s.carId]:'')+'</div>'+
+      const paint=p.paints[s.slot??s.carId]
+      const order=p.designs[s.slot??s.carId]
+      body='<div class="stack"><div class="kicker">'+(car.brand??'Verona')+' &nbsp; / &nbsp; '+car.name+'</div><div class="subhead">'+colours[paint][0]+(order[0]===2?' &nbsp; Nº '+raceNumbers[s.carId]:'')+'</div>'+
         '<div class="swatches">'+colours.map(([label,hex],i)=>'<button data-action="paint-'+i+'" aria-label="'+label+'" title="'+label+'" class="swatch '+(i===paint?'on':'')+'" style="--color:'+hex+'"></button>').join('')+'</div>'+
         adjust('repaint','Colour',colours[paint][0])+
         designOptions.map((choices,i)=>adjust('order-'+i,['Livery','Finish','Wheels'][i],choices[order[i]])).join('')+
@@ -411,7 +411,7 @@ export class Menu {
     if(name==='increase'||name==='decrease'){
       const right=name==='increase'
       if(this.page==='garage'){
-        this.act('paint-'+((p.paints[s.carId]+colours.length+(right?1:-1))%colours.length))
+        this.act('paint-'+((p.paints[s.slot??s.carId]+colours.length+(right?1:-1))%colours.length))
       }else if(this.page==='photo'){
         this.orbit.azimuth+=right?.139:-.139;limitView(this.orbit);app.invalidate()
       }else if(this.page==='lobby'&&['duo-car','duo-sector'].includes(this.items[this.index]?.dataset.action))this.act('select',right?1:-1)
@@ -481,10 +481,10 @@ export class Menu {
       return
     }
     if(name==='factory'||name==='repaint'||name.startsWith('order-')){
-      const id=s.carId
+      const id=s.slot??s.carId
       if(name==='factory'){
         p.designs[id]=designFor()
-        p.paints[id]=lineup[id].tint
+        p.paints[id]=garageCars[id].tint
       }else if(name==='repaint'){
         p.paints[id]=(p.paints[id]+step+colours.length)%colours.length
       }else{
@@ -494,7 +494,7 @@ export class Menu {
       app.setPaint();this.build();return
     }
     if(name.startsWith('paint-')){
-      p.paints[s.carId]=Number(name.slice(6))
+      p.paints[s.slot??s.carId]=Number(name.slice(6))
       app.setPaint();this.build();return
     }
     if(name.startsWith('site-')){
@@ -521,7 +521,7 @@ export class Menu {
       return
     }
     if(name==='travelNow'){app.restart(this.choice*STAGE,'drive');return}
-    if(name==='garage')this.go(name,s.carId)
+    if(name==='garage')this.go(name,s.slot??s.carId)
     else if(name==='trial'&&s.racing)this.go('endTrial')
     else this.go(name)
   }

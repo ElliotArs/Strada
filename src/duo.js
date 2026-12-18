@@ -293,7 +293,7 @@ export class Duo{
   markup(adjust){
     const l=this.link
     let body=''
-    const car=adjust('duo-car','My car',lineup[this.app.state.carId].name,'car')
+    const car=adjust('duo-car','My car',(this.app.state.car??lineup[this.app.state.carId]).name,'car')
     if(!this.online)return '<div class="stack"><p class="driveNote">'+offline+'</p></div>'
     if(this.busy){
       body='<p class="driveNote" role="status">Preparing the drive…</p>'
