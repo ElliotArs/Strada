@@ -1,6 +1,7 @@
 import {lineup} from './motor.js'
 import {setup} from './chassis.js'
 import {impactRide} from './ride.js'
+import {nearestStreet} from './city-network.js'
 import {moscow,LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'
 
 const {sin,cos,hypot,abs,max,min,sign,PI}=Math
@@ -271,6 +272,24 @@ export function roadWidth(d,side,rails){
 export function barrierContact(s,isPlayer=true,rails=s.rails){
   const side=s.l<0?-1:1
   if(abs(s.l)<1.747)return
+  if(moscow&&isPlayer&&!s.competing&&!s.racing&&abs(s.l)>14){
+    const p=roadPoint(s.d,s.l),street=nearestStreet(p.x,p.z)
+    if(street&&street.edge<1.6&&abs(s.l)<180){
+      if(abs(s.l)>16.25&&street.edge>-.95){
+        const a=heading(s.d),ratio=(street.edge+.95)/max(.01,street.distance)
+        s.l-=ratio*(street.rx*cos(a)+street.rz*sin(a))
+        s.d=clamp(s.d-ratio*(street.rx*sin(a)-street.rz*cos(a)),0,LENGTH)
+        s.vel*=.96
+        s.sideVel*=.7
+      }
+      return
+    }
+    if(abs(s.l)>18){
+      s.l=side*min(179,abs(s.l)-.05)
+      s.vel*=.7;s.sideVel*=.5
+      return
+    }
+  }
   const width=roadWidth(s.d,side,rails)
   const id=isPlayer?s.carId:s.id
   const v=s.yaw+(!isPlayer&&s.sign<0?PI:0),c=cos(v),r=sin(v)

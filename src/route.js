@@ -1,3 +1,4 @@
+import {headings} from './city-network.js'
 import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
@@ -99,8 +100,9 @@ function buildPath(){
     A[i]=sampleSpline(nodes,d,gi)
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
     if(moscow){
-      A[i]=Math.atan(70/530*Math.cos(d/530)-22/248*Math.cos(d/248))
-      Y[i]=62+2.6*Math.sin(d/530)
+      const u=clamp(d/10,0,headings.length-1),j=Math.floor(u)
+      A[i]=mix(headings[j],headings[j+1]??headings[j],u-j)
+      Y[i]=62
     }
     if(i>0){
       const theta=(A[i-1]+A[i])*.5
@@ -111,7 +113,7 @@ function buildPath(){
   for(let i=1;i<size-1;i++){
     S[i]=(Y[i+1]-Y[i-1])*.5
     K[i]=(A[i+1]-A[i-1])*.5
-    B[i]=clamp((A[Math.min(size-1,i+15)]-A[Math.max(0,i-15)])*-.114,-.065,.065)
+    B[i]=moscow?0:clamp((A[Math.min(size-1,i+15)]-A[Math.max(0,i-15)])*-.114,-.065,.065)
   }
   const ox=X[pad],oz=Z[pad]
   for(let i=0;i<size;i++){X[i]-=ox;Z[i]-=oz}
@@ -119,6 +121,7 @@ function buildPath(){
 buildPath()
 const get=(data,d)=>{const a=clamp(d+pad,1,size-3),i=Math.floor(a);return mix(data[i],data[i+1],a-i)}
 export const heading=d=>get(A,d), grade=d=>get(S,d), altitude=d=>get(Y,d), curve=d=>get(K,d), bank=d=>get(B,d)
+export const camber=l=>moscow?0:-.00117*l*l
 export function roadPoint(d,l=0,h=0,target=new Vector3()){
   const a=heading(d)
   return target.set(get(X,d)+l*Math.cos(a),get(Y,d)+h+l*bank(d),get(Z,d)+l*Math.sin(a))

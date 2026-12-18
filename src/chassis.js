@@ -1,6 +1,8 @@
-import {lineup,carrera} from './motor.js'
+import {lineup,carrera,camry} from './motor.js'
 import {resetRide,sampleRide} from './ride.js'
 import {stepAero,stepBrakes} from './thermals.js'
+import {moscow,roadPoint} from './route.js'
+import {nearestStreet} from './city-network.js'
 import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'
 
 const {abs,atan,atan2,cos,exp,max,min,sign,sin,sqrt,tanh}=Math
@@ -24,7 +26,9 @@ export const setup=[
 
 const carreraSetup={...setup[0],drive:0,front:.394,redline:7500,
   gears:[65,108,155,201,252,304,371,465],delivery:.128,corner:10.8,aero:.000102}
-export function config(s){return s.car===carrera?carreraSetup:setup[s.carId]}
+const camrySetup={...setup[0],wb:2.825,drive:1,front:.605,height:.535,redline:6600,
+  gears:[56,93,136,171,207,250,307,369],delivery:.106,corner:9.6,spring:.85,aero:.000041,brakes:.65}
+export function config(s){return s.car===camry?camrySetup:s.car===carrera?carreraSetup:setup[s.carId]}
 
 export function setRatio(s,snap){
   const cfg=config(s)
@@ -177,10 +181,13 @@ export function stepChassis(s,input,dt){
   s.throttle=damp(s.throttle,gas,gas>s.throttle?19:31,dt)
   s.hand=damp(s.hand,hand,hand>s.hand?13:8,dt)
   s.brake=damp(s.brake,stop,26,dt)
-  s.angle=damp(s.angle,turn,auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8,dt)
+  const digital=!auto&&input.digitalSteer
+  const response=digital?(turn===0?27:turn*s.angle<0?32:17-5*smooth(22,65,abs(s.vel))):
+    auto?19:turn===0?13.4:turn*s.angle<0?11.2:7.8
+  s.angle=damp(s.angle,turn,response,dt)
   const u=s.vel,v=s.sideVel,r=s.rot,speed=abs(u)
   const slope=grade(s.d)
-  const incline=bank(s.d)-.00234*s.l
+  const incline=bank(s.d)-(moscow?0:.00234*s.l)
   const k=curve(s.d)
   const rRoad=heading(s.d)
   const cy=cos(s.yaw),sy=sin(s.yaw)
@@ -215,7 +222,12 @@ export function stepChassis(s,input,dt){
   const feed=auto?1:s.racing?(tour ? .281:.143):(tour ? .889:.436)
   const rFeed=preview*u*feed/max(.82,1-s.l*preview)
   const straighten=clamp(speed*.53,.06,pilot?3.92:2.89)
-  const headingError=clamp(course,-.47,.47)
+  let relative=course
+  if(moscow&&abs(s.l)>16){
+    const p=roadPoint(s.d,s.l),lane=nearestStreet(p.x,p.z)
+    if(lane)relative=.5*atan2(sin(2*(course+rRoad-lane.angle)),cos(2*(course+rRoad-lane.angle)))
+  }
+  const headingError=clamp(relative,-.47,.47)
   const aimAssist=reverse?0:(rFeed-straighten*headingError)
   const demand=(s.angle+s.alignment)*inputMax*dir+(1-.727*s.hand)*aimAssist
   const target=clamp(demand,-inputMax*1.215,inputMax*1.215)
@@ -229,7 +241,7 @@ export function stepChassis(s,input,dt){
   // The driver can oppose a damaged rack. A fresh tie-rod strike reaches
   // the wheels even when the wreck has no steering input.
   s.steerDemand=clamp((s.wrecked?0:desired)+ride.rack,-cfg.lock,cfg.lock)
-  s.steer=damp(s.steer,s.steerDemand,19.5,dt)
+  s.steer=damp(s.steer,s.steerDemand,digital?32:19.5,dt)
   const sd=sin(s.steer),cd=cos(s.steer)
   const fwdFront=u*cd+(v+a*r)*sd
   const frontSlip=atan2(u*sd-(v+a*r)*cd,max(5.5,abs(fwdFront)))

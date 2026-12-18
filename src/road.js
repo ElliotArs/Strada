@@ -1,3 +1,4 @@
+import {camber} from './route.js'
 import * as T from 'three'
 import {creekMesh,joinCreek} from './creek.js'
 import {railKind} from './rails.js'
@@ -214,14 +215,14 @@ export function roadData(start){
   if(moscow){
     const asphalt=new Batch()
     const offsets=Array.from({length:19},(_,i)=>(i-9)*1.875)
-    strip(asphalt,offsets,start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))
+    strip(asphalt,offsets,start,end,2,(d,l)=>roadPoint(d,l,+camber(l)))
     asphalt.tone=new Array(asphalt.pos.length).fill(0)
     return [{name:'road',packet:asphalt.packet()}]
   }
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
   b.contour=[]
-  strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))
+  strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,l,+camber(l)))
   // Paint lamp tint into the vertices across each tunnel threshold. The
   // road ahead already has its own exposure when viewed through a portal.
   for(let d=start;d<=end;d+=2){

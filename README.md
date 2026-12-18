@@ -155,3 +155,5 @@ The 40-second trailer uses all three cars, race cameras, a staged guardrail impa
 The game code, original assets, procedural generators and Blender scenes are released under the [MIT license](LICENSE). The two separately licensed film tracks are not bundled. See [FILMS.md](FILMS.md) for the corresponding credits and links.
 
 Three.js and other libraries retain their own licences. The source kit includes [Three.js](THREE-LICENSE.txt) and [QR Code Generator](QR-LICENSE.txt) licence notices. The offline HTML and hosted edition include both notices.
+
+Moscow route and OpenStreetMap attribution: [MAP.md](MAP.md).

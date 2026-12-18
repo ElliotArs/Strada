@@ -19,7 +19,9 @@ export const lineup = [
 // Garage slots are independent of the three chassis and network IDs.
 export const carrera={...lineup[0],brand:'Porsche',name:'911 Carrera',type:'3.0 L twin-turbo flat six · RWD',
   power:388,weight:1520,speed:294,grip:1.04,tint:1,chassis:0,model:'911'}
-export const garageCars=[...lineup,carrera]
+export const camry={...lineup[0],brand:'Toyota',name:'Camry 3.5',year:'2021',type:'3.5 L V6 · FWD',
+  power:249,weight:1690,speed:220,grip:.94,tint:5,chassis:0,model:'camry'}
+export const garageCars=[...lineup,carrera,camry]
 export const colours=[
   ['Titanium','#626a76'],['Vermilion','#ab1e0a'],['Giallo','#f2a218'],['Alpine','#0e5148'],
   ['Porcelain','#d6d3cc'],['Midnight','#15191f'],['Riviera','#184e8a'],['Barolo','#6f1223'],
@@ -55,10 +57,10 @@ export async function vehicleData(id,lite=false){
     g.computeBoundingSphere()
     return g
   }
-  const is911=id===carrera.model
-  if(is911)id=carrera.chassis
+  const edition=garageCars.find(c=>c.model&&c.model===id)
+  if(edition)id=edition.chassis
   const variant=id
-  const label=is911?carrera.name:localVehicles[id-3]??lineup[id]?.name
+  const label=edition?edition.name:localVehicles[id-3]??lineup[id]?.name
   return prepareCalipers({id:id%3,variant,label,lite,offset,radius,frontRadius,rear,front,tail,body:group(),wheel:group()})
 }
 const vertexShader=/*glsl*/`

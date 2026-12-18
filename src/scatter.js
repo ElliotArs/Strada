@@ -1,3 +1,4 @@
+import {nearestStreet} from './city-network.js'
 import {Matrix4,Quaternion,Euler,Vector3 as V} from 'three'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
@@ -120,7 +121,7 @@ export function scatter(index){
     // Share the original oak, maple and birch meshes and their far impostors.
     for(let d=start+8;d<end;d+=16){
       if(d<3850||d>3940)for(const side of [-1,1])
-        tree(d,side*21,Math.floor(rng()*3),u(9,14),u(0,TAU))
+        {const p=roadPoint(d,side*21);if((nearestStreet(p.x,p.z)?.edge??99)>3)tree(d,side*21,Math.floor(rng()*3),u(9,14),u(0,TAU))}
       if(d>4080&&d<6030)for(let j=0;j<7;j++)
         tree(d+u(-6,6),-34-j*11+u(-3,3),Math.floor(rng()*3),u(12,21),u(0,TAU))
     }

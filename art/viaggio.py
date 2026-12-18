@@ -26,6 +26,7 @@ from mathutils.bvhtree import BVHTree
 
 ROOT=Path(__file__).resolve().parents[1]
 ARGS=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+CAMRY='camry' in ARGS
 DRY='dry' in ARGS
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.context.preferences.filepaths.save_version=0
@@ -523,6 +524,7 @@ def horizontal(part,plane,w,z,k,width,mat,d,n=10):
 # into the packet. Its country bands also anchor the moving registration in
 # the damage solver.
 GLYPHS={
+ 'M':('00 06 23 46 40',),'Y':('06 23 46','23 20'),
  'L':('06 00 40',),'V':('06 03 20 43 46',),
  'A':('00 04 26 44 40','02 42'),'I':('20 26',),
  'O':('01 05 16 36 45 41 30 10 01',),'C':('45 36 16 05 01 10 30 41',),
@@ -556,7 +558,7 @@ def registration(body,face):
             flange(part,plate,oval(x,z+.022,.009,.009,6),AMBER,.04)
             strip(part,plate,[(x-.005,z-.021),(x+.005,z-.021)],.012,ENAMEL,.04)
             flange(part,plate,rect(.172*s,z+h*.5+.019,.072,.022,.005,1),BLACK,.038,TRIM,.032)
-    text=('LV731SG','RQ825LP','BF084VE')[body.i]
+    text='M350CA7' if CAMRY else ('LV731SG','RQ825LP','BF084VE')[body.i]
     for j,c in enumerate(text):
         x=(j-3)*w*.106+(-.021*w if j<2 else .021*w if j>4 else 0)
         for trail in GLYPHS[c]:
@@ -707,8 +709,12 @@ def livia(body,nose,tail):
           [BLACK,ALLOY],.023,18)
     panel(grille,nose,[(.521,.235,.004),(.485,.345,.015),(.407,.462,.009)],DARK,.018)
     horizontal(grille,nose,.521,.234,.006,.014,STEEL,.022)
-    for j in range(5):
-        horizontal(grille,nose,.49-j*.016,.264+j*.041,.007,.012,ALLOY,.021)
+    if CAMRY:
+        panel(grille,nose,[(.754,.217,.015),(.576,.445,.012),(.402,.525,.021)],BLACK,.036)
+        for j in range(9):horizontal(grille,nose,.72-j*.038,.233+j*.033,.008,.012,ALLOY,.045)
+    else:
+        for j in range(5):
+            horizontal(grille,nose,.49-j*.016,.264+j*.041,.007,.012,ALLOY,.021)
     panel(grille,nose,[(.277,.524,.033),(.407,.58,.041),(.436,.65,.022)],BLACK,.021)
     for j in range(3):
         horizontal(grille,nose,.337+.033*j,.561+j*.032,.035,.01,STEEL,.024)
@@ -911,7 +917,7 @@ def identity(body,tail):
     i=body.i
     part=Part('34 · Tailgate lettering')
     x,z,w,h=((0,.674,.324,.039),(0,.737,.364,.041),(.361,.854,.181,.036))[i]
-    text=('LIVIA','ROCCA','BORGO')[i]
+    text='CAMRY' if CAMRY else ('LIVIA','ROCCA','BORGO')[i]
     for j,c in enumerate(text):
         for trail in GLYPHS[c]:
             glyph=[(x+(j-2)*w*.2+(int(v[0])-2)*w*.03,z+(int(v[1])-3)*h/6) for v in trail.split()]
@@ -950,6 +956,7 @@ def roof(body):
     for x in (-.332,.277):wiper(top,part,x,body.f0-.077,.605,-.037)
     part.build(False)
 
+    if CAMRY:return
     rails=Part('14 · Roof rails and coach mouldings')
     if i==2:
         # Rounded longitudinal stiffening flutes on the delivery van.
@@ -1414,6 +1421,11 @@ def build(index):
     palette=finishes(index)
     batch=pressings=collection(root,NAMES[index]+'  /  Body')
     body=Stamp(index)
+    if CAMRY:
+        body.r0,body.r1,body.f1,body.f0=-1.73,-.94,.09,1.015
+        body.roof=1.445
+        body.rise[0:3]=[(body.low,.948),(-1.95,.968),(-1.715,.992)]
+        body.pillars=(-1.61,-1.55,-1.35,-1.27,-1.16,-1.12,-.425,-.37,-.31,-.27,.735,.824)
     detail(body)
     batch=wheels=collection(root,NAMES[index]+'  /  Wheel')
     wheel(body)
@@ -1464,13 +1476,13 @@ art/viaggio.py and run the Blender command given at the top of the script.
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'art'/'Viaggio.blend'),compress=True)
 
 def main():
-    variants=sorted({int(a)-3 for a in ARGS if a.isdigit()}) or [0,1,2]
+    variants=[0] if CAMRY else sorted({int(a)-3 for a in ARGS if a.isdigit()}) or [0,1,2]
     if any(i not in range(3) for i in variants):raise ValueError('Valid variant IDs are 3, 4 and 5.')
     packets={i:build(i) for i in variants}
     if not DRY:
         if len(variants)==3:workshop()
         for i,data in packets.items():
-            (ROOT/'public'/'models'/f'{i+3}-lite.car').write_bytes(data)
+            (ROOT/'public'/'models'/('camry.car' if CAMRY else f'{i+3}-lite.car')).write_bytes(data)
 
 
 

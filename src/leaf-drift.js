@@ -1,3 +1,4 @@
+import {camber} from './route.js'
 import * as T from 'three'
 import {blend,forests,towns,tunnels,bridges,ranges,roadPoint,TAU,smooth,clamp} from './route.js'
 import {bladeWidths} from './leaf-blade.js'
@@ -60,7 +61,7 @@ export function fillAir(cell,i,rng){
 const lanes=[-4.585,-3.96,-2.36,0,2.36,3.96,4.585]
 const sizeBySpecies=[1.14,1.086,.976,1.14]
 const origin=new T.Vector3(),lateral=new T.Vector3(),forward=new T.Vector3(),up=new T.Vector3()
-function vertex(result,d,l){return roadPoint(d,l,-.00117*l*l,result)}
+function vertex(result,d,l){return roadPoint(d,l,+camber(l),result)}
 
 // Match the 2 m strips, diagonal and crown in road.js exactly. Following
 // the smooth path instead puts the tips above or below the actual asphalt.

@@ -1,3 +1,4 @@
+import {camber} from './route.js'
 import * as T from 'three'
 import {common} from './light.js'
 import {bank,grade,heading,roadPoint,smooth} from './route.js'
@@ -140,7 +141,7 @@ export class Leaves{
     const h=q.h*(1-life)+.17*flutter
     const l=q.l+1.14*cos(b)+flutter*.527
     const d=q.d+.737*sin(b)+.633*cos(a*.571)
-    const p=roadPoint(d,l,h-.00117*l*l,this.p)
+    const p=roadPoint(d,l,h+camber(l),this.p)
     const size=strength*q.size*smooth(0,.15,life)*smooth(.08,.526,h)*smooth(1.69,5.64,cam.distanceToSquared(p))
     if(size<.007)return
     const m=this.m.makeRotationFromEuler(this.spin.set(flutter,2.4*b,1.43*sin(a*.69),'XYZ'))
@@ -151,7 +152,7 @@ export class Leaves{
     const f=phase*(2-phase),lifted=4*phase*(1-phase)
     const d=q.d0+(q.d-q.d0)*f,l=q.l0+(q.l-q.l0)*f
     const h=q.height*lifted*(.908+.092*sin(phase*13.8+q.turn))
-    const p=roadPoint(d,l,h-.00117*l*l+.002,this.p)
+    const p=roadPoint(d,l,h+camber(l)+.002,this.p)
     const yaw=q.p-(1-f)*q.turn
     const spread=smooth(.001,.069,h)
     const m=this.slope.makeRotationFromEuler(this.spin.set(Math.atan(grade(d)),-heading(d),Math.atan(bank(d)-.00234*l),'YXZ'))

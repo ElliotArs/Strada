@@ -1,3 +1,4 @@
+import {buildings,point,segments,nearestStreet} from './city-network.js'
 import * as T from 'three'
 import {common} from './light.js'
 import {random,roadPoint,heading,LENGTH as end} from './route.js'
@@ -16,6 +17,14 @@ function texture(w,h,draw){
 // as the road and bodywork. The city owns no renderer or simulation.
 export function city(scene,u){
   scene.plots=[]
+  const station=(x,z)=>{
+    let d=-z
+    for(let i=0;i<4;i++){
+      const q=roadPoint(d),a=heading(d)
+      d+=(x-q.x)*Math.sin(a)-(z-q.z)*Math.cos(a)
+    }
+    return d
+  }
   function material(map=null,glow=0){
     return new T.ShaderMaterial({
       uniforms:{...u,facade:{value:map},glow:{value:glow}},
@@ -36,7 +45,7 @@ export function city(scene,u){
         void main(){
           vec3 albedo=sqrt(tint);
           ${map?'albedo*=sqrt(texture2D(facade,st).rgb);':''}
-          vec3 n=normalize(N);
+          vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
           float detail=texture2D(fields,vec2(P.x+P.z,P.y)*.083).g;
           vec3 light=ambientLight(n,P)+keyLight*max(dot(n,sun),0.)*surfaceLight(P,n);
           vec3 col=albedo*(light*(.91+.14*detail-.08*rainCloud)+glow);
@@ -76,45 +85,91 @@ export function city(scene,u){
   for(const [d,label] of districts)sign(d+96,label.toUpperCase())
   sign(end,'ФИНИШ')
   for(let d=-100;d<end+600;d+=10){
-    if(d%40===0)box(0,d,-1.28,680,1.5,50,0x73845b)
+    if(d%40===0)box(0,d,-1.28,1450,1.5,54,0x73845b)
     for(const side of [-1,1]){
+      const curb=roadPoint(d,side*17)
+      if((nearestStreet(curb.x,curb.z)?.edge??99)<6)continue
       box(side*16.5,d,-.09,.5,.58,10.4,0xc3bdb3)
       if(d%40===0){
         box(side*17,d,5,.16,10,.16,0x4e565c)
         box(side*15.3,d,10,3.6,.15,.19,0x4e565c)
         box(side*13.8,d,9.91,1.3,.1,.38,0xffe6ae,lit)
       }
-      const park=side<0&&d>4080&&d<6030
-      if(d%20===0){
-        box(side*23,d,-.39,13,.96,21,0xb7af9f)
-      }
-      if(!park&&d%60===0&&!(side>0&&(d<360||d>900&&d<2050))){
-        const h=26+rng()*32
-        scene.plots.push({d,l:side*32,depth:30,width:54})
-        box(side*47,d,h/2,30,h,54,0xffffff,facades[Math.floor(rng()*2)])
-        box(side*47,d,h,31,1.1,55,0xd7cfbe)
-        box(side*47,d,2,31,4,55,0x65594f)
-        for(let j=-2;j<=2;j++)box(side*31.25,d+j*10,3.8,.65,.85,7,j%2?0xa33825:0x214668)
-      }
+      box(side*23,d,-.29,13,.76,10.5,0xb7af9f)
     }
   }
+  // Combine walls by block, keeping the surveyed footprint, courtyards
+  // on the outline, roof polygon and a consistent window scale.
+  const blocks=new Map()
+  for(const [h,ring] of buildings){
+    const points=[]
+    for(let i=0;i<ring.length;i+=2)points.push(new T.Vector2(...point(ring[i],ring[i+1])))
+    const bounds=new T.Box2().setFromPoints(points),mid=bounds.getCenter(new T.Vector2())
+    const d=station(mid.x,mid.y),ref=roadPoint(d)
+    const l=(mid.x-ref.x)*Math.cos(heading(d))+(mid.y-ref.z)*Math.sin(heading(d))
+    const size=bounds.getSize(new T.Vector2())
+    if(Math.abs(l)<18)continue
+    scene.plots.push({d,l:l-Math.sign(l)*size.x/2,width:size.y,depth:size.x})
+    const kind=h>=75?2:(Math.floor(Math.abs(mid.x))%2)
+    const key=Math.floor(d/280)*3+kind
+    if(!blocks.has(key))blocks.set(key,{pos:[],uv:[],kind,d})
+    const {pos,uv}=blocks.get(key)
+    const vertex=(v,y,u,t)=>{pos.push(v.x,y,v.y);uv.push(u,t)}
+    for(let i=0;i<points.length;i++){
+      const a=points[i],b=points[(i+1)%points.length]
+      const w=a.distanceTo(b)/51.2,t=h/51.2
+      vertex(a,61,0,0);vertex(b,61,w,0);vertex(b,62+h,w,t)
+      vertex(a,61,0,0);vertex(b,62+h,w,t);vertex(a,62+h,0,t)
+    }
+    for(const tri of T.ShapeUtils.triangulateShape(points,[]))
+      for(const i of tri)vertex(points[i],62+h,.001,.001)
+  }
+  for(const {pos,uv,kind,d} of blocks.values()){
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    geo.computeVertexNormals()
+    const facade=facades[kind]
+    facade.uniforms.facade.value.wrapS=facade.uniforms.facade.value.wrapT=T.RepeatWrapping
+    facade.side=T.DoubleSide
+    const mesh=new T.InstancedMesh(geo,facade,1)
+    mesh.setColorAt(0,new T.Color(0xffffff))
+    mesh.userData.station=d
+    scene.add(mesh)
+  }
+  // Decks and links are placed in world coordinates, not parallel to the avenue.
+  segments(({x,z,a,b,r,len,level,link})=>{
+    if(level<0)return
+    const mx=(x+a)/2,mz=(z+b)/2,d=station(mx,mz)
+    const yaw=Math.atan2(x-a,b-z)
+    const place=(offset,y,width,height,color,length=len+.55)=>{
+      const key='street/'+Math.floor(d/240)
+      if(!batches.has(key))batches.set(key,{geom:cube,mat:stone,items:[]})
+      dummy.position.set(mx+offset*Math.cos(yaw),y,mz-offset*Math.sin(yaw))
+      dummy.rotation.set(0,yaw,0);dummy.scale.set(width,height,length);dummy.updateMatrix()
+      batches.get(key).items.push([dummy.matrix.clone(),new T.Color(color)])
+    }
+    const deck=level?68:61.986
+    place(0,deck-.22,r*2,.44,0x44464a)
+    for(const side of [-1,1]){
+      place(side*(r-.22),deck+.006,.12,.01,0xd4cfc5)
+      if(level)place(side*r,deck+.34,.4,.7,0x98928a)
+    }
+    if(level&&Math.abs(mx-roadPoint(d).x)>21&&len>13)place(0,64.4,1.8,6.6,0x978f87,2)
+  })
   // Hotel Ukraina, stepped wings and spire
   for(const side of [-1,1])for(let i=1;i<=3;i++)
-    box(91,212+side*i*39,24,57,48,39,0xffffff,facades[0])
-  for(let i=0;i<5;i++)box(91,212,15+i*29,68-i*13,30,68-i*13,0xffffff,facades[0])
-  box(91,212,161,1.2,45,1.2,0xecc675)
-  box(91,212,185,3,3,3,0xffcf5a,lit,crown)
+    box(244,185+side*i*39,24,57,48,39,0xffffff,facades[0])
+  for(let i=0;i<5;i++)box(244,185,15+i*29,68-i*13,30,68-i*13,0xffffff,facades[0])
+  box(244,185,161,1.2,45,1.2,0xecc675)
+  box(244,185,185,3,3,3,0xffcf5a,lit,crown)
   // Glass towers on the opposite embankment
   for(let i=0;i<12;i++){
     const d=1100+i*70,x=155+rng()*145,h=105+rng()*190
     for(let j=0;j<10;j++)box(x,d,h*(j+.5)/10,51,h/10,48,i===3?0xffbb79:0xffffff,facades[2],cube,i===5?j*.15:0)
   }
-  for(const d of [2750,6040,8160]){
-    box(0,d,7,186,1.5,19,0xa9a59e)
-    for(const x of [-21,21])box(x,d,3,3,6,13,0x948f88)
-  }
   // Triumphal arch in the left plaza, clear of the driving lanes
-  const arch=3890
+  const arch=3460
   for(const dz of [-9,9]){
     box(-26,arch+dz,10,7,20,7,0xe5d6bd)
     for(const x of [-3.6,3.6])for(const offset of [-2,2])box(x-26,arch+dz+offset,10,1.1,18,1.1,0x363535)

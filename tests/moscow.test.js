@@ -16,7 +16,7 @@ const {roadWidth}=await import('../src/contact.js')
 test('Moscow uses Strada Drive, Motor, garage and traffic on the full road',async t=>{
   assert.equal(moscow,true)
   assert.equal(LENGTH,8300)
-  assert.equal(garageCars.length,4)
+  assert.equal(garageCars.length,5)
   t.mock.method(globalThis,'fetch',async path=>new Response(await readFile('public/'+path)))
   const s=new Drive(),u=new LightRig({}).u
   const base=await vehicleData(0)
@@ -47,7 +47,7 @@ test('City geometry uses the original material, light rig, and continuous road',
     assert.equal(road.material,materials.road)
     const pos=road.geometry.attributes.position
     for(const [i,x] of [[0,-16.875],[18,16.875],[pos.count-10,0]]){
-      const p=roadPoint(i>18?d+80:d,x,-.00117*x*x)
+      const p=roadPoint(i>18?d+80:d,x,0)
       assert.ok(p.distanceTo(new T.Vector3().fromBufferAttribute(pos,i))<.002)
     }
     assert.equal(roadWidth(d,1),16.25)
@@ -60,5 +60,25 @@ test('City geometry uses the original material, light rig, and continuous road',
     assert.equal(mesh.material.uniforms.sun,rig.u.sun)
     mesh.computeBoundingSphere()
     assert.ok(Number.isFinite(mesh.boundingSphere.radius))
+  }
+})
+
+test('Ground connections are indexed and Camry responds to both steering keys',async()=>{
+  const {segments,nearestStreet}=await import('../src/city-network.js')
+  const {config}=await import('../src/chassis.js')
+  let exits=0
+  segments(s=>{
+    if(!s.link||s.level)return
+    assert.ok(nearestStreet((s.x+s.a)/2,(s.z+s.b)/2).edge<0)
+    exits++
+  })
+  assert.ok(exits>100)
+  for(const turn of [-1,1]){
+    const s=new Drive()
+    s.select(4)
+    s.reset(500)
+    assert.equal(config(s).drive,1)
+    for(let i=0;i<6;i++)s.tick({turn,throttle:1,brake:0,hand:0,digitalSteer:true})
+    assert.ok(s.angle*turn>.2)
   }
 })

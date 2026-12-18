@@ -1,3 +1,4 @@
+import {segments} from './city-network.js'
 import {moscow,CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
@@ -70,6 +71,8 @@ export class Chart{
   structures=[]
   attach(game){
     this.structures=[]
+    this.streets=[]
+    if(moscow)segments(s=>this.streets.push(s))
     for(const {d,l,depth,width} of moscow?game.city.plots:game.villages?.plots??[]){
       const front=roadPoint(d,l)
       const rear=roadPoint(d,l+depth*sign(l))
@@ -89,7 +92,7 @@ export class Chart{
   }
   paint(c,d,pos,a,scale){
     const lo=Math.floor((d-512)/CHUNK),hi=Math.floor((d+744)/CHUNK)
-    if(this.last!==lo||this.end!==hi){
+    if(!moscow&&(this.last!==lo||this.end!==hi)){
       this.last=lo;this.end=hi
       for(const k of this.tiles.keys())if(k<lo||k>hi)this.tiles.delete(k)
       const water=new Path2D()
@@ -106,14 +109,25 @@ export class Chart{
     }
     c.save()
     c.rotate(-a);c.scale(scale,scale);c.translate(-pos.x,-pos.z)
-    c.fillStyle='rgba(48,117,129,.65)'
-    c.fill(this.water)
-    c.lineWidth=1.21/scale;c.strokeStyle='#d5ebe981';c.stroke(this.water)
-    c.lineCap='butt'
-    c.strokeStyle='#f6ecc832';c.lineWidth=.647/scale
-    for(const {contour} of this.tiles.values())c.stroke(contour)
-    c.strokeStyle='#6eb6c5a6';c.lineWidth=2.1/scale
-    for(const {creek} of this.tiles.values())c.stroke(creek)
+    if(moscow){
+      c.lineCap='round'
+      for(const s of this.streets){
+        if(Math.abs(s.z-pos.z)>800+s.len)continue
+        c.strokeStyle=s.level<0?'#99aec166':s.link?'#ffde98ce':'#cbd7e3aa'
+        c.lineWidth=Math.max(1.5/scale,2*s.r)
+        c.beginPath();c.moveTo(s.x,s.z);c.lineTo(s.a,s.b);c.stroke()
+      }
+      c.lineCap='butt'
+    }else{
+      c.fillStyle='rgba(48,117,129,.65)'
+      c.fill(this.water)
+      c.lineWidth=1.21/scale;c.strokeStyle='#d5ebe981';c.stroke(this.water)
+      c.lineCap='butt'
+      c.strokeStyle='#f6ecc832';c.lineWidth=.647/scale
+      for(const {contour} of this.tiles.values())c.stroke(contour)
+      c.strokeStyle='#6eb6c5a6';c.lineWidth=2.1/scale
+      for(const {creek} of this.tiles.values())c.stroke(creek)
+    }
     c.strokeStyle='#fff1d856'
     for(const item of this.structures){
       if(item.d<d-433||item.d>d+650)continue

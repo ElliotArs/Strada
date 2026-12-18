@@ -36,6 +36,10 @@ export class Input {
       if(app.menu.page){
         if(!e.repeat||code.startsWith('Arrow'))app.menu.key(code)
       }else if(directions[code]){
+        if(!e.repeat&&['left','right'].includes(directions[code])){
+          this.pendingTurn=directions[code]
+          this.tapEnd=performance.now()+55
+        }
         this.keys.add(code)
       }else if(!e.repeat)app.action(commands[code])
     })
@@ -59,6 +63,8 @@ export class Input {
   }
   clear(){
     this.feedback.stop()
+    this.pendingTurn=null
+    this.digitalUntil=0
     this.keys.clear()
     this.deck.clear()
     this.values.turn=this.values.throttle=this.values.brake=this.values.hand=this.values.look=this.values.back=0
@@ -110,8 +116,18 @@ export class Input {
       break
     }
     this.feedback.attach(app.prefs.vibration&&this.controller&&!app.menu.page?this.pad:null)
-    for(const code of this.keys)apply(directions[code])
+    let steering=false
+    for(const code of this.keys){
+      const action=directions[code]
+      if(action==='left'||action==='right')steering=true
+      apply(action)
+    }
+    const now=performance.now()
+    if(!steering&&this.pendingTurn)apply(this.pendingTurn)
+    if(now>=this.tapEnd)this.pendingTurn=null
     this.deck.read(v)
+    if(steering||(!this.controller&&Math.abs(v.turn)===1))this.digitalUntil=now+120
+    v.digitalSteer=!this.controller&&now<this.digitalUntil
     v.turn=clamp(v.turn,-1,1)
     v.look=clamp(v.look,-1,1)
     return v
