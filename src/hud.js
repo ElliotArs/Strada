@@ -1,3 +1,5 @@
+import {nearestStreet} from './city-network.js'
+import {roadPoint} from './route.js'
 import {icon} from './icons.js'
 import {tyreMessage} from './casing.js'
 import {touchLayout,setTouch} from './touch.js'
@@ -135,7 +137,12 @@ export class HUD{
       if(this.mapFrame.hidden!==onDash)this.mapFrame.hidden=onDash
       if(!this.compact&&!onDash)this.drawMap(s,dest)
       this.nextMap=now+48
-      text($('remain'),lengthLabel(dest-s.d,this.imperial))
+      if(s.cityDrive){
+        const p=roadPoint(s.d,s.l)
+        text($('place'),Math.abs(s.l)<16?'Кутузовский проспект':nearestStreet(p.x,p.z)?.name||'Боковой проезд')
+        text($('next'),'Свободная езда')
+        text($('remain'),'Москва')
+      }else text($('remain'),lengthLabel(dest-s.d,this.imperial))
       $('progress').style.transform='scaleX('+clamp((s.d-section*STAGE)/STAGE,.01,1)+')'
       if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')
     }

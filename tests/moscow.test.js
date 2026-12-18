@@ -27,7 +27,7 @@ test('Moscow uses Strada Drive, Motor, garage and traffic on the full road',asyn
     assert.equal(model.rims.length,4)
     assert.ok(model.params.probe===u.probe)
     for(const section of sections){
-      s.reset(section.start)
+      s.reset(section.start,'drive')
       s.l=13.125
       assert.equal(s.car,car)
       assert.ok(s.traffic.some(v=>Math.abs(v.l)>4))
@@ -35,7 +35,7 @@ test('Moscow uses Strada Drive, Motor, garage and traffic on the full road',asyn
       assert.ok(s.kmh>10&&s.d>section.start)
       assert.equal(s.wrecked,false)
     }
-    s.reset(LENGTH-2)
+    s.reset(LENGTH-2,'trial')
     for(let i=0;i<180;i++)s.tick({throttle:1,brake:0,turn:0,hand:0})
     assert.ok(s.finished)
   }
@@ -81,4 +81,46 @@ test('Ground connections are indexed and Camry responds to both steering keys',a
     for(let i=0;i<6;i++)s.tick({turn,throttle:1,brake:0,hand:0,digitalSteer:true})
     assert.ok(s.angle*turn>.2)
   }
+})
+
+test('City starts support real driving in all directions, beyond the former 180 m wall',async()=>{
+  const {sideStarts,startStreet}=await import('../src/city-map.js')
+  const s=new Drive()
+  s.trafficEnabled=false
+  const sites=sideStarts()
+  assert.equal(sites.length,9)
+  for(const site of sites){
+    startStreet({state:s,restart:(...args)=>s.reset(...args),invalidate(){}},site)
+    const p=roadPoint(s.d,s.l)
+    for(let i=0;i<360;i++)s.tick({throttle:1,brake:0,turn:0,hand:0})
+    assert.ok(p.distanceTo(roadPoint(s.d,s.l))>39,site.name)
+    assert.ok(Math.abs(s.camYaw-s.yaw)<.03)
+    assert.equal(s.finished,false)
+  }
+})
+test('Free driving allows a U-turn and reversing at the route endpoint',()=>{
+  const s=new Drive()
+  s.trafficEnabled=false
+  s.reset(3000)
+  s.l=-10
+  for(let i=0;i<360;i++)s.tick({throttle:.35,brake:0,turn:1,hand:0,digitalSteer:true})
+  assert.ok(s.yaw>Math.PI*.75)
+  const before=s.d
+  for(let i=0;i<100;i++)s.tick({throttle:.1,brake:0,turn:0,hand:0})
+  assert.ok(s.d<before-3)
+  s.reset(LENGTH-2)
+  for(let i=0;i<180;i++)s.tick({throttle:1,brake:0,turn:0,hand:0})
+  assert.equal(s.finished,false)
+  assert.equal(s.d,LENGTH)
+  for(let i=0;i<220;i++)s.tick({throttle:0,brake:1,turn:0,hand:0})
+  assert.ok(s.d<LENGTH-1)
+})
+test('A right turn off Kutuzovsky reaches a cross street without a reset',()=>{
+  const s=new Drive()
+  s.trafficEnabled=false
+  s.reset(2504)
+  s.l=7;s.vel=6
+  for(let i=0;i<750;i++)s.tick({throttle:i<165?.13:.55,brake:0,turn:i<165?1:0,hand:0,digitalSteer:true})
+  assert.ok(s.l>70&&Math.abs(s.d-2512)<4)
+  assert.ok(Math.abs(s.yaw-Math.PI/2)<.1)
 })

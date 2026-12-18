@@ -35,7 +35,7 @@ export function compass(canvas,chart){
   bezel.addColorStop(0,'#fffdf4cb');bezel.addColorStop(.43,'#fffefa5d');bezel.addColorStop(1,'#e1e9ed48')
   let index,track
   return (s,k)=>{
-    const d=s.d,pos=roadPoint(d,s.l),a=heading(d)+s.camYaw*.42
+    const d=s.d,pos=roadPoint(d,s.l),a=heading(d)+s.camYaw*(s.cityDrive?1:.42)
     const scale=.374-.093*clamp(Math.abs(s.vel)/66,0,1)
     const rc=Math.cos(a),rs=Math.sin(a)
     const tile=Math.floor(d/CHUNK)
@@ -60,14 +60,14 @@ export function compass(canvas,chart){
     c.strokeStyle='#e7e8e2b6';c.lineWidth=4.88/scale;c.stroke(track)
     c.restore()
     c.beginPath()
-    for(let i=0;i<111;i++){
+    if(!s.cityDrive)for(let i=0;i<111;i++){
       const t=d+i*5
       if(t>=LENGTH)break
       const [x,y]=projection(t)
       c.lineTo(x,y)
       if(y< -135)break
     }
-    if(LENGTH-d<558)c.lineTo(...projection(LENGTH))
+    if(!s.cityDrive&&LENGTH-d<558)c.lineTo(...projection(LENGTH))
     c.lineWidth=4.73;c.strokeStyle=gold;c.stroke()
     c.lineWidth=1.98;c.strokeStyle='#ffdf86';c.stroke()
     for(const t of s.nearby){
@@ -82,7 +82,7 @@ export function compass(canvas,chart){
       c.beginPath();c.arc(x,y,3.54,0,TAU)
       c.fillStyle='#12272a';c.strokeStyle='#a5fbff';c.lineWidth=1.48;c.fill();c.stroke()
     }
-    if(k-d<598){
+    if(!s.cityDrive&&k-d<598){
       const [x,y]=projection(k)
       c.save();c.translate(x,y);c.rotate(Math.PI/4)
       c.fillStyle='#11191e';c.fillRect(-6,-6,12,12)
@@ -90,7 +90,7 @@ export function compass(canvas,chart){
       c.fillStyle='#11191e';c.fillRect(-1.9,-1.9,3.8,3.8)
       c.restore()
     }
-    c.rotate(s.yaw-s.camYaw*.42)
+    c.rotate(s.yaw-s.camYaw*(s.cityDrive?1:.42))
     arrow(c)
     c.restore()
     c.beginPath();c.arc(100,100,95.46,0,TAU)

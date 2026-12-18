@@ -83,7 +83,7 @@ export function city(scene,u){
     for(const x of [-16.9,16.9])box(x,d,3.55,.25,7.1,.25,0x636e7b)
   }
   for(const [d,label] of districts)sign(d+96,label.toUpperCase())
-  sign(end,'ФИНИШ')
+  sign(end,'МОЖАЙСКОЕ ШОССЕ')
   for(let d=-100;d<end+600;d+=10){
     if(d%40===0)box(0,d,-1.28,1450,1.5,54,0x73845b)
     for(const side of [-1,1]){
@@ -95,7 +95,8 @@ export function city(scene,u){
         box(side*15.3,d,10,3.6,.15,.19,0x4e565c)
         box(side*13.8,d,9.91,1.3,.1,.38,0xffe6ae,lit)
       }
-      box(side*23,d,-.29,13,.76,10.5,0xb7af9f)
+      const walk=roadPoint(d,side*23)
+      if((nearestStreet(walk.x,walk.z)?.edge??99)>9)box(side*23,d,-.29,13,.76,10.5,0xb7af9f)
     }
   }
   // Combine walls by block, keeping the surveyed footprint, courtyards
@@ -139,7 +140,7 @@ export function city(scene,u){
   }
   // Decks and links are placed in world coordinates, not parallel to the avenue.
   segments(({x,z,a,b,r,len,level,link})=>{
-    if(level<0)return
+    // All links share the driveable plane until elevation profiles are available.
     const mx=(x+a)/2,mz=(z+b)/2,d=station(mx,mz)
     const yaw=Math.atan2(x-a,b-z)
     const place=(offset,y,width,height,color,length=len+.55)=>{
@@ -149,23 +150,38 @@ export function city(scene,u){
       dummy.rotation.set(0,yaw,0);dummy.scale.set(width,height,length);dummy.updateMatrix()
       batches.get(key).items.push([dummy.matrix.clone(),new T.Color(color)])
     }
-    const deck=level?68:61.986
-    place(0,deck-.22,r*2,.44,0x44464a)
+    const deck=61.986
+    place(0,deck-.22,r*2,.44,0x44464a,len+Math.min(r,2))
     for(const side of [-1,1]){
       place(side*(r-.22),deck+.006,.12,.01,0xd4cfc5)
-      if(level)place(side*r,deck+.34,.4,.7,0x98928a)
     }
-    if(level&&Math.abs(mx-roadPoint(d).x)>21&&len>13)place(0,64.4,1.8,6.6,0x978f87,2)
+    if(r>3.4&&len>7)for(let i=3;i<len-2;i+=9){
+      const key='street/'+Math.floor(d/240)
+      dummy.position.set(x+(a-x)*i/len,deck+.01,z+(b-z)*i/len)
+      dummy.scale.set(.12,.012,3);dummy.updateMatrix()
+      batches.get(key).items.push([dummy.matrix.clone(),new T.Color(0xece7da)])
+    }
   })
+  // Keep the decorative skyline clear of the expanded street network.
+  function clear(d,l,r){
+    const p=roadPoint(d,l)
+    let open=true
+    segments(({x,z,a,b,len,r:width})=>{
+      const t=Math.max(0,Math.min(1,((p.x-x)*(a-x)+(p.z-z)*(b-z))/(len*len)))
+      if(Math.hypot(p.x-x-t*(a-x),p.z-z-t*(b-z))<width+r)open=false
+    })
+    return open
+  }
   // Hotel Ukraina, stepped wings and spire
   for(const side of [-1,1])for(let i=1;i<=3;i++)
-    box(244,185+side*i*39,24,57,48,39,0xffffff,facades[0])
+    if(clear(185+side*i*39,244,34))box(244,185+side*i*39,24,57,48,39,0xffffff,facades[0])
   for(let i=0;i<5;i++)box(244,185,15+i*29,68-i*13,30,68-i*13,0xffffff,facades[0])
   box(244,185,161,1.2,45,1.2,0xecc675)
   box(244,185,185,3,3,3,0xffcf5a,lit,crown)
   // Glass towers on the opposite embankment
   for(let i=0;i<12;i++){
     const d=1100+i*70,x=155+rng()*145,h=105+rng()*190
+    if(!clear(d,x,37))continue
     for(let j=0;j<10;j++)box(x,d,h*(j+.5)/10,51,h/10,48,i===3?0xffbb79:0xffffff,facades[2],cube,i===5?j*.15:0)
   }
   // Triumphal arch in the left plaza, clear of the driving lanes

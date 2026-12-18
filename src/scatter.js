@@ -75,6 +75,7 @@ export function scatter(index){
   function tree(d,l,id,h,a,far=false){
     if(!moscow&&Math.abs(l)<24&&ranges(d,towns,7))return
     const p=moscow?roadPoint(d,l,Math.abs(l)>28?-.85:-.21):ground(d,l,far?-.688:-.471)
+    if(moscow&&(nearestStreet(p.x,p.z)?.edge??99)<3)return
     if(p.y<.28||!moscow&&l< -31||Math.abs(l)<10.4&&ranges(d,tunnels,14))return
     const scale=h/[17.37,17.39,20.26,20.5,14.92][id]
     const girth=scale*u(.886,1.136)

@@ -3,7 +3,7 @@ import {stepCoat} from './patina.js'
 import {RailHistory} from './rails.js'
 import {resetRide} from './ride.js'
 import {lineup,garageCars} from './motor.js'
-import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
+import {moscow,clamp,heading,stageAt,STAGE,LENGTH} from './route.js'
 import {config,resetChassis,setRatio,stepChassis,suspension} from './chassis.js'
 import {barrierContact,vehicleContact,mechanicalDamage,WRECK_DELTA_V} from './contact.js'
 import {resetTraffic,updateTraffic,cruiseControls} from './traffic.js'
@@ -82,6 +82,7 @@ export class Drive {
     this.select(this.slot)
     this.updateTraffic(0)
   }
+  get cityDrive(){return moscow&&this.mode==='drive'&&!this.pair}
   get car(){return garageCars[this.slot]??lineup[this.carId]}
   get maxRPM(){return config(this).redline}
   get kmh(){return abs(this.vel)*3.6}
@@ -123,7 +124,7 @@ export class Drive {
     this.event('recover',{penalty})
   }
   toggleCruise(){
-    if(this.racing||this.competing||this.finished||this.wrecked)return false
+    if(this.racing||this.competing||this.finished||this.wrecked||this.cityDrive&&(abs(this.l)>15||abs(this.yaw)>.6))return false
     this.autopilot=!this.autopilot
     this.passing=null
     this.nextPlan=0
@@ -258,7 +259,7 @@ export class Drive {
     this.peak=max(this.peak,this.kmh)
     this.legPeak=max(this.legPeak,this.kmh)
     this.prevHeading=heading(this.d)
-    if(!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){
+    if(!this.cityDrive&&!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){
       const split=this.timing-this.lastGate
       this.sectorTimes.push(split)
       this.sectorPeaks.push(this.legPeak)

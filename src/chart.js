@@ -112,7 +112,7 @@ export class Chart{
     if(moscow){
       c.lineCap='round'
       for(const s of this.streets){
-        if(Math.abs(s.z-pos.z)>800+s.len)continue
+        if(Math.abs(s.z-pos.z)>500+s.len||Math.abs(s.x-pos.x)>500+s.len)continue
         c.strokeStyle=s.level<0?'#99aec166':s.link?'#ffde98ce':'#cbd7e3aa'
         c.lineWidth=Math.max(1.5/scale,2*s.r)
         c.beginPath();c.moveTo(s.x,s.z);c.lineTo(s.a,s.b);c.stroke()

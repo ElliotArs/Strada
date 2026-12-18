@@ -272,23 +272,23 @@ export function roadWidth(d,side,rails){
 export function barrierContact(s,isPlayer=true,rails=s.rails){
   const side=s.l<0?-1:1
   if(abs(s.l)<1.747)return
-  if(moscow&&isPlayer&&!s.competing&&!s.racing&&abs(s.l)>14){
+  if(isPlayer&&s.cityDrive){
+    if(abs(s.l)<=15.85)return
     const p=roadPoint(s.d,s.l),street=nearestStreet(p.x,p.z)
-    if(street&&street.edge<1.6&&abs(s.l)<180){
-      if(abs(s.l)>16.25&&street.edge>-.95){
-        const a=heading(s.d),ratio=(street.edge+.95)/max(.01,street.distance)
-        s.l-=ratio*(street.rx*cos(a)+street.rz*sin(a))
-        s.d=clamp(s.d-ratio*(street.rx*sin(a)-street.rz*cos(a)),0,LENGTH)
-        s.vel*=.96
-        s.sideVel*=.7
-      }
-      return
-    }
-    if(abs(s.l)>18){
-      s.l=side*min(179,abs(s.l)-.05)
-      s.vel*=.7;s.sideVel*=.5
-      return
-    }
+    // Project only onto the outside edge of the union of driveable strips.
+    // Overlapping strips form open junctions, including at the avenue.
+    const verge=abs(s.l)-15.85
+    if(street&&street.edge+.82<=0)return
+    if(street&&street.edge+.82<verge){
+      const a=heading(s.d),ratio=(street.edge+.82)/max(.01,street.distance)
+      const normal=(street.rx*sin(a)-street.rz*cos(a))*ratio
+      s.d=clamp(s.d-normal/max(.25,1-s.l*curve(s.d)),0,LENGTH)
+      s.yaw+=a-heading(s.d)
+      s.l-=ratio*(street.rx*cos(a)+street.rz*sin(a))
+    }else if(verge<3)s.l=side*15.85
+    else return s.recover()
+    s.vel*=.93;s.sideVel*=.72
+    return
   }
   const width=roadWidth(s.d,side,rails)
   const id=isPlayer?s.carId:s.id

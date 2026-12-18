@@ -323,7 +323,7 @@ export class Renderer {
     if(this.index===c&&!jump)return
     this.index=c
     this.landscape.warm(c)
-    const {road,rear}=this.view
+    const {road}=this.view,rear=moscow?road:this.view.rear
     for(const [k,g] of this.chunks)if(k<c-rear||k>c+road){
       this.chunks.delete(k);release(g)
     }
@@ -339,7 +339,7 @@ export class Renderer {
   visible(d,back,ahead){
     for(const [i,g] of this.chunks){
       const offset=i*CHUNK-d
-      g.visible=offset<ahead&&offset+CHUNK> -back
+      g.visible=offset<ahead&&offset+CHUNK> -(moscow?Math.max(back,ahead):back)
       const {panel,farCount,works,worksCount,bankDepth}=g.userData
       if(bankDepth)bankDepth.visible=g.visible&&offset>=-223&&offset<203
       const far=offset>71*this.view.verge||offset< -153*this.view.verge
@@ -472,8 +472,8 @@ export class Renderer {
       this.look.position(cam,s,this.car.position,this.camIndex)
     }else{
       const look=this.camIndex>=2
-      const lead=heading(d+12+speed*8)-a
-      const rot=a+(s.camYaw??s.yaw??0)*(look?.87:.42)
+      const lead=s.cityDrive?0:heading(d+12+speed*8)-a
+      const rot=a+(s.camYaw??s.yaw??0)*(s.cityDrive?1:look?.87:.42)
       const z=v.z+(look?0:(relAspect-1)*1.13+speed*.28)
       const y=v.y+(!look?(relAspect-1)*.52:0)
       const da=rot+(look?.04:.196)*lead
