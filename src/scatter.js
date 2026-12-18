@@ -2,7 +2,7 @@ import {Matrix4,Quaternion,Euler,Vector3 as V} from 'three'
 import {signPocket} from './sign-sites.js'
 import {cascadeClearing} from './falls-site.js'
 import {streamStone} from './creek.js'
-import {drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp} from './route.js'
+import {moscow,drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp} from './route.js'
 
 import {cuts} from './verge-ground.js'
 import {underplant} from './underplant.js'
@@ -72,9 +72,9 @@ export function scatter(index){
   // Protect the survey envelopes of the final promenade and the high lift.
   const plaza=(d,l)=>l<0?d>=23882&&d<24132:d>=23947&&d<24018&&l<14
   function tree(d,l,id,h,a,far=false){
-    if(Math.abs(l)<24&&ranges(d,towns,7))return
-    const p=ground(d,l,far?-.688:-.471)
-    if(p.y<.28||l< -31||Math.abs(l)<10.4&&ranges(d,tunnels,14))return
+    if(!moscow&&Math.abs(l)<24&&ranges(d,towns,7))return
+    const p=moscow?roadPoint(d,l,Math.abs(l)>28?-.85:-.21):ground(d,l,far?-.688:-.471)
+    if(p.y<.28||!moscow&&l< -31||Math.abs(l)<10.4&&ranges(d,tunnels,14))return
     const scale=h/[17.37,17.39,20.26,20.5,14.92][id]
     const girth=scale*u(.886,1.136)
     const b=u(.758,1.081)
@@ -85,8 +85,8 @@ export function scatter(index){
     const phase=u(-3.7,3.7)
     // Gaps in the west canopy let shafts of sunlight cross the road.
     const clearance=Math.sin(d*.063+.019*l)+.418*Math.sin(.124*d-.098*l)
-    if(d>142&&l<0&&clearance>.714-.127*(far?1:0)&&blend(d,forests,76)>.083)return
-    if(plaza(d,l)||cascadeClearing(d,l,3.8)||!far&&signPocket(d,l,1.33*girth,.88*girth)>.01)return
+    if(!moscow&&d>142&&l<0&&clearance>.714-.127*(far?1:0)&&blend(d,forests,76)>.083)return
+    if(!moscow&&(plaza(d,l)||cascadeClearing(d,l,3.8)||!far&&signPocket(d,l,1.33*girth,.88*girth)>.01))return
     if(l>0&&creekExtent(d)>.226&&l<creekWidth(d)+.21)return
     // The slipway and the sight line to the moored boats at Porto.
     if(d>=8660&&d<8886&&l<0)return
@@ -96,7 +96,7 @@ export function scatter(index){
     if(d>17175&&d<17485&&Math.abs((p.x-92.258)*.961262+(p.z+16393.312)*.275637)<(d>17420?16:11))return
     // A trunk resting on a steep face can expose a whole root fan.
     // Test the footprint against the very same two triangles as the bank.
-    if(!far){
+    if(!far&&!moscow){
       const r=(id===2?.729:id===0||id===1?.977:.393)*girth
       const floor=Math.min(ground(d,l-r).y,ground(d,l+r).y,ground(d-r,l).y,ground(d+r,l).y)
       p.y=Math.max(p.y-1.6,Math.min(p.y,floor+.008))
@@ -115,6 +115,16 @@ export function scatter(index){
     // The affine last row is available to the tree shader. Store the
     // exact station to keep long bends from shortening the incoming fade.
     records[n-STRIDE+15]=d
+  }
+  if(moscow){
+    // Share the original oak, maple and birch meshes and their far impostors.
+    for(let d=start+8;d<end;d+=16){
+      if(d<3850||d>3940)for(const side of [-1,1])
+        tree(d,side*21,Math.floor(rng()*3),u(9,14),u(0,TAU))
+      if(d>4080&&d<6030)for(let j=0;j<7;j++)
+        tree(d+u(-6,6),-34-j*11+u(-3,3),Math.floor(rng()*3),u(12,21),u(0,TAU))
+    }
+    return records.slice(0,n)
   }
   function outcrop(d,s,id,w,h,depth,yaw,offset,tilt,roll,b,g){
     // Align each angular boulder to the road, checking its scaled and

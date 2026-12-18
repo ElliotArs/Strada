@@ -1,3 +1,4 @@
+import {moscow} from './route.js'
 import * as T from 'three'
 import {lampField} from './lamp-field.js'
 import {climate} from './climate.js'
@@ -236,7 +237,7 @@ vec3 mountain(vec3 d,float u,float angle,vec3 sky){
   ridge+=cosSun*cosSun*vec3(.091,.077,.062)*(1.-.734*summit);
   ridge=mix(ridge,mist,.81*rainCloud);
   ridge=mix(ridge,mist*.784+.082*warm,sea*.37);
-  vec3 c=mix(sky,ridge,mountain.a);
+  vec3 c=mix(sky,ridge,${moscow?'0.':'mountain.a'});
   return c;
 }
 vec3 atmosphere(vec3 d){
@@ -335,7 +336,7 @@ export function makeSky(u){
       void main(){
         vec3 d=normalize(vDir);
         vec3 c;
-        if(d.y<-.00001 && cameraPosition.y>0.)c=lake(d,cameraPosition);
+        if(${moscow?'false':'true'} && d.y<-.00001 && cameraPosition.y>0.)c=lake(d,cameraPosition);
         else c=atmosphere(d);
         gl_FragColor=vec4(c,1.);
       }`,side:T.BackSide,depthWrite:false,depthTest:true,

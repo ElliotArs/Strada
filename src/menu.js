@@ -6,12 +6,13 @@ import {icon,brand} from './icons.js'
 import {apertures,focusLabels,cabinFocus} from './lens.js'
 import {interiorFirst,limitView,photoCount,photoLabels,photoView} from './photo-views.js'
 import {OrbitGesture} from './orbit.js'
-import {lookouts} from './lookouts.js'
-import {sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
+import {lookouts as alpineLookouts} from './lookouts.js'
+import {moscow,sections,LENGTH,STAGE,bridges,tunnels,altitude,clamp,timeStr,finishName} from './route.js'
 import {garageCars,colours} from './motor.js'
 import {designOptions,designFor,raceNumbers} from './livery.js'
 import {weatherNames} from './climate.js'
 import {tracks} from './audio.js'
+const lookouts=moscow?sections.map(({start:d,name})=>({d,name,description:'Кутузовский проспект',section:'Москва'})):alpineLookouts
 const $=id=>document.getElementById(id)
 const row=(id,label,pic,right='')=>'<button class="row" data-action="'+id+'">'+(pic?.startsWith('#')?'<span class="ordinal">'+pic.slice(1)+'</span>':pic?icon(pic):'')+'<span>'+label+'</span>'+(right?'<span class="end">'+right+'</span>':'')+'</button>'
 const adjust=(id,label,right,pic)=>row(id,label,pic,icon('left',14)+right+icon('arrow',14))
@@ -31,7 +32,7 @@ function drawRoute(s,imperial,bookmark){
   c.clearRect(0,0,W,H)
   const points=[]
   for(let i=0;i<=480;i++){
-    const d=i*50
+    const d=i*LENGTH/480
     points.push([23+i/480*(W-46),156-.343*altitude(d)])
   }
   c.save()
@@ -48,7 +49,7 @@ function drawRoute(s,imperial,bookmark){
   g.addColorStop(0,'#ffb51256');g.addColorStop(1,'#ffb51202');c.fillStyle=g;c.fill()
   // Bars beneath the longitudinal elevation profile share the portal
   // and abutment stations of the actual road meshes.
-  for(const [list,tint] of [[bridges,'#84d5eaad'],[tunnels,'#dadfda7a']]){
+  for(const [list,tint] of [[moscow?[]:bridges,'#84d5eaad'],[moscow?[]:tunnels,'#dadfda7a']]){
     c.fillStyle=tint
     for(const [a,b] of list)c.fillRect(23+a*(W-46)/LENGTH,171,(b-a)*(W-46)/LENGTH,6)
   }
@@ -61,7 +62,7 @@ function drawRoute(s,imperial,bookmark){
   for(let j=0;j<=6;j++){
     const [x,y]=points[j*80]
     c.fillStyle=j*80<=p?'#ffb512':'#eee';c.beginPath();c.arc(x,y,7,0,Math.PI*2);c.fill()
-    c.font='21px Bahnschrift,Arial';c.textAlign='center';c.fillText(imperial?(4*j*.621371).toFixed(j===0?0:1):String(4*j),x,214)
+    c.font='21px Bahnschrift,Arial';c.textAlign='center';c.fillText(imperial?(STAGE*j/1000*.621371).toFixed(j===0?0:1):String(Math.round(STAGE*j/100)/10),x,214)
   }
   if(bookmark){
     const [x,y]=points[Math.round(480*bookmark/LENGTH)]
@@ -194,7 +195,7 @@ export class Menu {
       const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):
         (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')
       body='<nav>'+row('resume','Resume','resume')+(event&&s.started?'':row('garage','Change car','car'))+
-        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+(!event?row('moscow','Москва · Кутузовский','pin'):'')+row('route','Route map','pin')+challenge+times+
+        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+(!event?row('moscow',moscow?'Passo Sera':'Москва · Кутузовский','pin'):'')+row('route','Route map','pin')+challenge+times+
         row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')+'</nav>'
       if(s.pair){
         const t=s.pair.peer
@@ -259,14 +260,14 @@ export class Menu {
       footer=hints(['decrease','Prev','←'],['increase','Next','→'],['front','Rotate','C'],['back','Done','Esc'])
     }
     if(this.page==='route'){
-      body='<div class="stack"><div class="kicker">Passo Sera &nbsp; / &nbsp; '+km(24)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
+      body='<div class="stack"><div class="kicker">'+(moscow?'Москва':'Passo Sera')+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div><canvas id="routeMap" width="932" height="224"></canvas>'+bookmark+
        (event?'':row('lookouts','Scenic starts','view',icon('arrow',15)))+
-       sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*4))).join('')+
+       sections.map((v,i)=>row('sector-'+i,v.name,'#0'+(i+1),km(i*STAGE/1000))).join('')+
        '<p class="detail">'+(event?'Finish or leave the event to start from a different section.':'Choose a section to start a new drive there.')+'</p></div>'
       footer=backHint
     }
     if(this.page==='lookouts'){
-      body='<div class="stack"><div class="kicker">Passo Sera &nbsp; / &nbsp; '+km(24)+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(moscow?'Москва':'Passo Sera')+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div>'+
         lookouts.map(({d,name},i)=>row('site-'+i,name,'#'+String(i+1).padStart(2,'0'),km(d/1000))).join('')+'</div>'
       footer=backHint
     }
@@ -277,20 +278,20 @@ export class Menu {
       footer=backHint
     }
     if(this.page==='race'){
-      body='<div class="stack"><div class="kicker">Passo Sera &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
+      body='<div class="stack"><div class="kicker">'+(moscow?'Москва':'Passo Sera')+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div><div class="subhead">Six cars to '+finishName+'</div>'+
         '<div class="detail">Start on throttle. The first car across the line wins. Watch for wet braking zones and slower cars in the tunnels.</div>'+
         raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(this.page==='standings'){
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+km(24)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
+      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div><div class="subhead">'+(s.finished?raceResult(s):timeStr(s.timing))+'</div>'+
         raceTable(s,p)+row('back','Back','left')+'</div>'
       footer=backHint
     }
     if(['restart','trial','endTrial','endRace','travel','bookmark'].includes(this.page)){
       const message={
         restart:['Back to the start','This will restart the entire route.','Restart','restartNow'],
-        trial:['One road. Six sectors.','Drive all '+km(24)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
+        trial:['One road. Six sectors.','Drive all '+km(LENGTH/1000)+' to '+finishName+' against the clock. Traffic and cruise are off. Impacts and recoveries add time. The clock starts on throttle.','Start time trial','trialNow'],
         endRace:['Switch to free drive','End this race and continue from here in a repaired car.','Leave race','endRaceNow'],
         endTrial:['Switch to free drive','End this attempt and continue driving from here.','Leave time trial','endTrialNow'],
         bookmark:[sections[Math.floor(mark/STAGE)].name,'Pick up at '+km(mark/1000)+' in the '+car.name+'. You’ll start parked with a repaired car.','Continue drive','bookmarkNow'],
@@ -311,7 +312,7 @@ export class Menu {
     if(this.page==='finish'&&s.competing){
       const h=s.race.place===1?'Winner':s.race.place+' of '+s.race.total
       labelsMap.finish=h
-      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(24)+'</div>'+
+      body='<div class="stack"><div class="kicker">'+difficultyNames[s.race.difficulty]+' &nbsp; / &nbsp; '+finishName+' &nbsp; / &nbsp; '+km(LENGTH/1000)+'</div>'+
         '<div class="subhead">'+timeStr(s.timing)+(s.race.place>1?' &nbsp; <small>+'+s.race.leaderGapTime.toFixed(3)+' s</small>':'')+'</div>'+
         raceTable(s,p)+row('restartNow','Race again','restart')+times+row('freeNow','Free drive','road')+row('photo','Photo mode','photo')+'</div>'
       footer=hints(['select','Select','Enter'])
@@ -521,7 +522,7 @@ export class Menu {
       return
     }
     if(name==='travelNow'){app.restart(this.choice*STAGE,'drive');return}
-    if(name==='moscow'&&!event){location.search='?map=moscow';return}
+    if(name==='moscow'&&!event){location.search=moscow?'?map=passo':'?map=moscow';return}
     if(name==='garage')this.go(name,s.slot??s.carId)
     else if(name==='trial'&&s.racing)this.go('endTrial')
     else this.go(name)

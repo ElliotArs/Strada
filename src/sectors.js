@@ -1,6 +1,7 @@
+import {moscow} from './route.js'
 import {STAGE,sections,timeStr} from './route.js'
 
-const key='strada-passo-sera-sectors-1'
+const key=(moscow?'moscow-':'')+'strada-passo-sera-sectors-1'
 const full=sections.length
 const clean=x=>Number.isFinite(x)&&x>0&&x<1e6
 const speed=(v,imperial)=>Math.round(v*(imperial?.621371:1))+(imperial?' mph':' km/h')

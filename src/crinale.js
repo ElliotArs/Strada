@@ -8,7 +8,7 @@ import {common} from './light.js'
 import {alpineSurface} from './alpine.js'
 
 export const pitch=10
-export const lo=-1590,hi=LENGTH+1590
+export const lo=-1590,hi=24000+1590
 export const offsets=[-182,-150.5,-121,-97,-79.7,-59.7,-46.6,-32,-20.64,-11.02,-4.54,4.54,11.02,16.58,25.9,32,46.6,66,88,121,167,202,331,468]
 const columns=offsets.length
 const rows=1+(hi-lo)/pitch

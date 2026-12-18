@@ -1,4 +1,4 @@
-import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
+import {moscow,CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'
 import {cuts} from './scatter.js'
 
 const {min,max,ceil,sign}=Math
@@ -70,7 +70,7 @@ export class Chart{
   structures=[]
   attach(game){
     this.structures=[]
-    for(const {d,l,depth,width} of game.villages?.plots??[]){
+    for(const {d,l,depth,width} of moscow?game.city.plots:game.villages?.plots??[]){
       const front=roadPoint(d,l)
       const rear=roadPoint(d,l+depth*sign(l))
       this.structures.push({d,a:front,b:rear,width})
@@ -128,7 +128,7 @@ export class Chart{
       for(const p of this.liftStations)c.fillRect(p.x-3,p.z-3,6,6)
     }
     c.strokeStyle='#d3e2eca4';c.lineWidth=1.03/scale
-    for(const [a,b] of bridges)if(b>=d-426&&a<=d+677){
+    for(const [a,b] of bridges)if(!moscow&&b>=d-426&&a<=d+677){
       for(const sign of [-1,1]){
         c.beginPath()
         for(let t=a;t<b+7;t+=6){
@@ -138,7 +138,7 @@ export class Chart{
         c.stroke()
       }
     }
-    for(const [a,b] of tunnels)if(b>=d-426&&a<=d+677){
+    for(const [a,b] of tunnels)if(!moscow&&b>=d-426&&a<=d+677){
       c.strokeStyle='#bbc3c970'
       c.lineWidth=9.76/scale;c.beginPath();c.setLineDash([8,5])
       for(let t=a;t<b+7;t+=6){

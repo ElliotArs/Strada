@@ -1,3 +1,4 @@
+import {moscow} from './route.js'
 import {profiles,pixelBudget} from './fidelity.js'
 import {showPlates} from './plates.js'
 import {warmDevice,loaderProgress} from './warmup.js'
@@ -27,10 +28,11 @@ const loader=document.getElementById('load')
 const saveKey='strada-passo-sera-1'
 function settings(){
   const p={
-    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
+    sky:0,weather:0,layout:0,difficulty:0,camera:0,car:moscow?3:0,assist:0,gearbox:0,quality:0,dynamic:true,frameLimit:0,traffic:true,hands:true,imperial:true,vibration:false,cinematic:!matchMedia('(prefers-reduced-motion: reduce)').matches,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,
     steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,
     muted:false,track:0,rival:0,sfx:.8,music:.38,fps:false,best:0,paints:garageCars.map(c=>c.tint),designs:garageCars.map(()=>designFor())
   }
+  if(moscow)p.imperial=false
   if(staging)return p
   let data
   try{data=JSON.parse(localStorage.getItem(saveKey))}catch{}
@@ -46,6 +48,7 @@ function settings(){
   }
   p.paints=p.paints.map((col,i)=>normalizedPaint(colours,col,data.paints?.[i]))
   p.designs=garageCars.map((_,i)=>designFor(data.designs?.[i]))
+  if(moscow){try{p.best=Number(localStorage.getItem('strada-moscow-best'))||0}catch{p.best=0}}
   return p
 }
 function fatal(e){
@@ -99,11 +102,11 @@ export class Strada {
     this.journey.begin(this.state)
     report(.55,'Preparing the light')
     await Promise.all([sample,warmDevice(game,(v,stage)=>report(.55+.4*v,stage),this.prefs.camera===4)])
-    report(.97,'Ready at Lago di Sera')
+    report(.97,moscow?'Москва':'Ready at Lago di Sera')
     game.draw(this.state,0,null,true)
     this.samples=1;this.dirty=false
     this.hud.update(this.state,performance.now(),0)
-    report(1,'Ready at Lago di Sera')
+    report(1,moscow?'Москва':'Ready at Lago di Sera')
     this.hud.root.hidden=staging&&!params.has('hud')
     if(staging)loader.hidden=true
     else{
@@ -152,7 +155,7 @@ export class Strada {
     const g=this.game,s=this.state
     g.scale=1;g.nature.density=1;g.resize()
     window.show=(d=0,style='afternoon',view=0,orb=null,l=1.38)=>{
-      s.select(g.car.data.id)
+      s.select(g.car.data.label==='911 Carrera'?3:g.car.data.id)
       s.weather=g.rig.weather
       s.reset(d);s.l=l;s.lamps=tunnelShade(d)
       g.rig.style=style;g.camIndex=view
@@ -167,7 +170,9 @@ export class Strada {
     window.show()
   }
   save(){
-    if(!staging)try{localStorage.setItem(saveKey,JSON.stringify(this.prefs))}catch{}
+    if(!staging)try{if(moscow)localStorage.setItem('strada-moscow-best',String(this.prefs.best))
+      const best=moscow?(JSON.parse(localStorage.getItem(saveKey))?.best??0):this.prefs.best
+      localStorage.setItem(saveKey,JSON.stringify({...this.prefs,best}))}catch{}
   }
   invalidate(){this.dirty=true}
   clearInput(){this.pacer.reset();this.input.clear();this.state.request=0;this.step=0;this.last=0;this.resetStats()}

@@ -1,3 +1,4 @@
+import {moscow} from './route.js'
 import * as T from 'three'
 import {highland} from './crinale.js'
 import {alpineSurface} from './alpine.js'
@@ -96,6 +97,7 @@ void main(){
   float dist=length(v);
   v/=dist;
   float lane=abs(coord.x);
+  ${moscow?'lane=lane<15.5?abs(mod(lane+1.875,3.75)-1.875):lane-12.;':''}
   float d=coord.y;
   vec2 uv=vec2(coord.x,d);
   if(passId>1.5){

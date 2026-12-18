@@ -2,7 +2,7 @@ import {nearestJoint} from './bays.js'
 import {newCasing,stepCasing} from './casing.js'
 import {shoulderContact} from './road-detail.js'
 import {resetRotors,resetWing} from './thermals.js'
-import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'
+import {moscow,bridges,clamp,mix,noise,ranges,smooth} from './route.js'
 
 const {abs,exp,max,min}=Math
 // Nominal speed at which a *deep* film starts to lift an unloaded tread.
@@ -125,7 +125,7 @@ export function sampleRide(s,cfg,dt,speed,cy,sy,weightF,g){
     const previous=abs(w.d-d)<1.5?w.d:d
     w.d=d
     w.l=l
-    const lane=abs(l)
+    const lane=moscow?(abs(l)<15.5?abs((abs(l)+1.875)%3.75-1.875):abs(l)-12):abs(l)
     w.shoulder=smooth(3.71,4.36,lane)
     edge=max(edge,w.shoulder)
     // Continuous white edge and the short centre dashes. A 150 mm tread

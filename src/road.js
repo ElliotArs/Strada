@@ -9,7 +9,7 @@ import {signAt} from './sign-sites.js'
 import {erect,finishKit} from './placards.js'
 import {cuts} from './scatter.js'
 import {tunnelLampColors} from './tunnels-light.js'
-import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'
+import {moscow,CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'
 
 const V=T.Vector3
 const zinc=[.302,.314,.322], black=[.071,.068,.064], concrete=[.507,.478,.421], dark=[.137,.148,.157]
@@ -211,6 +211,13 @@ function joinBanks(packet,start,end){
 
 export function roadData(start){
   const end=start+CHUNK
+  if(moscow){
+    const asphalt=new Batch()
+    const offsets=Array.from({length:19},(_,i)=>(i-9)*1.875)
+    strip(asphalt,offsets,start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))
+    asphalt.tone=new Array(asphalt.pos.length).fill(0)
+    return [{name:'road',packet:asphalt.packet()}]
+  }
   const data=[]
   const b=new Batch(),hill=new Batch(),road=new Batch(),sig=new Batch()
   b.contour=[]

@@ -2,8 +2,9 @@ import {Vector3, MathUtils} from 'three'
 export const {clamp,lerp}=MathUtils
 export const mix=lerp
 export const TAU=Math.PI*2
-export const LENGTH=24000, STAGE=4000, CHUNK=80, PAVE=4.25, RAIL=4.68
-export const sections=[
+export const moscow=new URLSearchParams(globalThis.location?.search).get('map')==='moscow'
+export const LENGTH=moscow?8300:24000, STAGE=LENGTH/6, CHUNK=80, PAVE=moscow?16.25:4.25, RAIL=moscow?16.28:4.68
+export const sections=moscow?['Новоарбатский мост','Москва-Сити','Третье кольцо','Парк Победы','Минская улица','Давыдково'].map((name,i)=>({name,label:'Москва',start:i*STAGE})):[
   {name:'Lago di Sera',label:'Lakeside',start:0},
   {name:'Bosco Verde',label:'Old forest',start:4000},
   {name:'San Luca',label:'The villages',start:8000},
@@ -11,7 +12,7 @@ export const sections=[
   {name:'Passo delle Aquile',label:'Mountain pass',start:16000},
   {name:'Costa d’Oro',label:'Sunset coast',start:20000}
 ]
-export const finishName='Punta Stella'
+export const finishName=moscow?'Можайское шоссе':'Punta Stella'
 export const tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]
 export const bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]
 export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]
@@ -59,7 +60,7 @@ export function timeStr(t){
   return String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+String(ms%1000).padStart(3,'0')
 }
 // All world queries share the same arc length table. Positive offset is the uphill shoulder.
-const pad=1600, size=LENGTH+pad*2+10
+const pad=1600, size=24000+pad*2+10
 const X=new Float64Array(size), Z=new Float64Array(size), Y=new Float64Array(size),
       A=new Float64Array(size), K=new Float64Array(size), S=new Float64Array(size), B=new Float64Array(size)
 const elevation=[
@@ -78,7 +79,7 @@ function buildPath(){
   const nodes=initHeading.slice()
   const rng=random(0xd66e21)
   let d=999,a=-.196
-  while(d<LENGTH+pad+20){
+  while(d<24000+pad+20){
     const sec=stageAt(d)
     const twist=[.9,.93,.84,1.04,1.16,.90][sec]
     const b=rng()>.73?a*.48+(rng()-.5)*.51:-Math.sign(a||1)*(.15+rng()*.57)*twist
@@ -97,6 +98,10 @@ function buildPath(){
     while(d>elevation[hi+1][0])hi++
     A[i]=sampleSpline(nodes,d,gi)
     Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)
+    if(moscow){
+      A[i]=Math.atan(70/530*Math.cos(d/530)-22/248*Math.cos(d/248))
+      Y[i]=62+2.6*Math.sin(d/530)
+    }
     if(i>0){
       const theta=(A[i-1]+A[i])*.5
       const len=Math.sqrt(1-(Y[i]-Y[i-1])**2)
@@ -235,6 +240,7 @@ export function groundPoint(d,l,h=0){
   return v
 }
 export function tunnelShade(d){
+  if(moscow)return 0
   const m=ranges(d,tunnels,9)
   return m?smooth(-7,9,Math.min(d-m[0],m[1]-d)):0
 }

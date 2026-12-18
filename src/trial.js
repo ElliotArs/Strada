@@ -1,3 +1,4 @@
+import {moscow} from './route.js'
 import {LENGTH,clamp,mix} from './route.js'
 import {binary} from './asset.js'
 
@@ -5,7 +6,7 @@ import {binary} from './asset.js'
 // 150 KiB before base64 encoding. Long runs compact in place, keeping a hard
 // cap even when someone leaves their car parked with the timer running.
 const MAGIC=0x31524153,HEADER=16,SIZE=16,CAP=32768,STEP=1/12
-const storageKey='strada-passo-sera-ghost-1'
+const storageKey=(moscow?'moscow-':'')+'strada-passo-sera-ghost-1'
 function hash(view){
   const u=new Uint8Array(view.buffer,view.byteOffset,view.byteLength)
   let h=0x811c9dc5

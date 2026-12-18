@@ -1,35 +1,64 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {parseHTML} from 'linkedom'
 import {readFile} from 'node:fs/promises'
-import {moscow} from '../src/moscow.js'
-import {advance,end} from '../src/prospect.js'
+import * as T from 'three'
 
-test('Westbound route reaches finish and responds to traffic and braking',()=>{
-  const s={d:0,x:10.375,side:0,speed:0},keys=new Set(['gas'])
-  for(let i=0;i<20000;i++)advance(s,keys,1/120,[])
-  assert.equal(s.d,end)
-  s.d=20
-  advance(s,keys,1/120,[{d:24,x:s.x,v:20}])
-  assert.ok(s.speed<20)
-  for(let i=0;i<240;i++)advance(s,new Set(['brake']),1/120,[])
-  assert.equal(s.speed,0)
-})
-test('City loads real meshes and advances frames with a stub renderer',async t=>{
-  const {window}=parseHTML('<html><head></head><body><canvas id="world"></canvas><div id="load"></div></body></html>')
-  let next,scene
-  Object.assign(globalThis,{window,document:window.document,innerWidth:1280,innerHeight:720,devicePixelRatio:1,
-    addEventListener:window.addEventListener.bind(window),requestAnimationFrame:cb=>{next=cb}})
-  window.HTMLCanvasElement.prototype.getContext=()=>({fillRect(){},strokeRect(){},fillText(){}})
+globalThis.location={search:'?map=moscow'}
+const {LENGTH,sections,roadPoint,moscow}=await import('../src/route.js')
+const {Drive}=await import('../src/drive.js')
+const {garageCars,vehicleData,Motor}=await import('../src/motor.js')
+const {LightRig,common}=await import('../src/light.js')
+const {surfaceMaterials}=await import('../src/surface.js')
+const {corridor}=await import('../src/road.js')
+const {city}=await import('../src/moscow.js')
+const {roadWidth}=await import('../src/contact.js')
+
+test('Moscow uses Strada Drive, Motor, garage and traffic on the full road',async t=>{
+  assert.equal(moscow,true)
+  assert.equal(LENGTH,8300)
+  assert.equal(garageCars.length,4)
   t.mock.method(globalThis,'fetch',async path=>new Response(await readFile('public/'+path)))
-  await moscow(class {setSize(){}setPixelRatio(){}render(s){scene=s}})
-  window.dispatchEvent(Object.assign(new window.Event('keydown'),{code:'KeyW'}))
-  const now=performance.now()
-  for(let i=1;i<=90;i++)next(now+i*16)
-  assert.ok(+document.querySelector('#city strong').textContent>10)
-  assert.ok(scene.children.filter(m=>m.isInstancedMesh).length>100)
-  assert.ok(scene.children.some(m=>m.isGroup&&m.children[0].geometry.attributes.position.count>50000))
-  document.querySelector('#restartCity').onclick()
-  next(now+1500)
-  assert.equal(document.querySelector('#city strong').textContent,'0')
+  const s=new Drive(),u=new LightRig({}).u
+  const base=await vehicleData(0)
+  for(const [slot,car] of garageCars.entries()){
+    s.select(slot)
+    const body=await vehicleData(car.model??slot)
+    const model=new Motor(body,u,common,car.tint,base)
+    assert.equal(model.rims.length,4)
+    assert.ok(model.params.probe===u.probe)
+    for(const section of sections){
+      s.reset(section.start)
+      s.l=13.125
+      assert.equal(s.car,car)
+      assert.ok(s.traffic.some(v=>Math.abs(v.l)>4))
+      for(let i=0;i<120;i++)s.tick({throttle:1,brake:0,turn:0,hand:0})
+      assert.ok(s.kmh>10&&s.d>section.start)
+      assert.equal(s.wrecked,false)
+    }
+    s.reset(LENGTH-2)
+    for(let i=0;i<180;i++)s.tick({throttle:1,brake:0,turn:0,hand:0})
+    assert.ok(s.finished)
+  }
+})
+test('City geometry uses the original material, light rig, and continuous road',()=>{
+  const rig=new LightRig({}),materials=surfaceMaterials(rig.u)
+  for(let d=0;d<LENGTH;d+=80){
+    const road=corridor(d,materials).getObjectByName('road')
+    assert.equal(road.material,materials.road)
+    const pos=road.geometry.attributes.position
+    for(const [i,x] of [[0,-16.875],[18,16.875],[pos.count-10,0]]){
+      const p=roadPoint(i>18?d+80:d,x,-.00117*x*x)
+      assert.ok(p.distanceTo(new T.Vector3().fromBufferAttribute(pos,i))<.002)
+    }
+    assert.equal(roadWidth(d,1),16.25)
+  }
+  globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},fillText(){}})})}
+  const group=new T.Group()
+  city(group,rig.u)
+  assert.ok(group.plots.length>100)
+  for(const mesh of group.children){
+    assert.equal(mesh.material.uniforms.sun,rig.u.sun)
+    mesh.computeBoundingSphere()
+    assert.ok(Number.isFinite(mesh.boundingSphere.radius))
+  }
 })

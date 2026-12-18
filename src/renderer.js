@@ -1,3 +1,5 @@
+import {moscow} from './route.js'
+import {city} from './moscow.js'
 import * as T from 'three'
 import {boscoData} from './bosco.js'
 import {handheld,SurfaceImages} from './surface-images.js'
@@ -139,7 +141,7 @@ export class Renderer {
     this.localCars=[]
     this.standby=lite.map(()=>[])
     this.trafficLookup=t=>this.trafficPool.get(t)
-    maps.signs={value:signage()}
+    maps.signs={value:moscow?new T.Texture():signage()}
     this.preloadMaps=Object.keys(maps)
     this.rig=new LightRig(maps)
     this.u=this.rig.u
@@ -179,13 +181,19 @@ export class Renderer {
     this.cockpit=cockpit
     this.scene.add(villages.root,bridges.root,basin.root,cockpit.root,tunnels.root,funivia.root,stella.root)
     this.materials=surfaceMaterials(this.u)
-    this.nature=new Nature(habitat,this.u,this.landscape,relief,strata,bankBeds)
+    this.nature=new Nature(habitat,this.u,this.landscape,...(moscow?[]:[relief,strata,bankBeds]))
     this.nature.view=this.view
     this.nature.density=this.view.density
     this.u.sight.value=this.view.sight
     this.landscape.configure(this.view)
     this.riva=new Riva(habitat,this.u,coast)
     this.scene.add(this.riva.root,this.nature.root,ivy.root,sprigs.root,cascade.root,understory.root)
+    if(moscow){
+      for(const source of [crinale,observatory,timing,villages,bridges,basin,tunnels,funivia,stella,this.riva,ivy,sprigs,cascade,understory])source.root.removeFromParent()
+      this.city=new T.Group()
+      city(this.city,this.u)
+      this.scene.add(this.city)
+    }
     this.shadowCamera=new T.OrthographicCamera(-55,55,33,-33,1,238)
     this.sunCache=new SunCache()
     this.shadowDepth=new T.MeshDepthMaterial({side:T.DoubleSide})
@@ -369,7 +377,7 @@ export class Renderer {
     const u=this.u
     u.playerPos.value.copy(this.car.position);u.playerDir.value.set(Math.sin(a),0,-Math.cos(a))
     u.brakePower.value=brake;u.lampsOn.value=light
-    u.forest.value=blend(d,forests,76)
+    u.forest.value=moscow?0:blend(d,forests,76)
   }
   // A second driver has the same bodywork and deformation mesh as the
   // local car. Both can select the same model: their paint, wheel frames,
@@ -573,18 +581,24 @@ export class Renderer {
     this.r.info.reset()
     const d=s.d
     this.stream(d)
+    if(this.city)for(const mesh of this.city.children){
+      const station=mesh.userData.station
+      mesh.visible=station===undefined||Math.abs(station-d)<1500
+    }
     this.barriers.apply(s.rails,this.chunks,this.index)
     this.rig.update(d,time)
     this.u.timedRun.value=Number(!!(s.racing||s.competing))
-    this.forte.update(d,time)
-    this.cascade.update(d,this.nature.density)
-    this.observatory.update(d,time)
-    this.timing.update(s)
-    this.porto.update(d,time)
-    this.wings.update(d,time)
-    this.villages.update(d)
-    this.funivia.update(d,time)
-    this.stella.update(d,time)
+    if(!moscow){
+      this.forte.update(d,time)
+      this.cascade.update(d,this.nature.density)
+      this.observatory.update(d,time)
+      this.timing.update(s)
+      this.porto.update(d,time)
+      this.wings.update(d,time)
+      this.villages.update(d)
+      this.funivia.update(d,time)
+      this.stella.update(d,time)
+    }
     const shutter=this.motion&&!still&&!orbit
     this.updateCar(s,shutter)
     this.cockpit.depthEnabled=this.cabinDepth!==false&&this.adaptive&&!still&&!orbit
@@ -600,19 +614,21 @@ export class Renderer {
     collectLamps(this.u.lampOutput.value,this.car,this.localCars,this.reflector)
     this.scene.updateMatrixWorld()
     const around=!!orbit||this.look.enabled||this.incident
-    this.crinale.update(d,this.view,around)
-    this.bridges.update(d,this.view,around)
-    this.tunnels.update(d,this.view,around)
     this.nature.populate(d,this.force,around,this.cockpit.root.visible,this.camera)
-    this.soil.update(this.landscape,d)
-    this.ivy.update(this.nature,d,around)
-    this.sprigs.update(this.nature,around,this.force)
-    this.understory.update(this.nature,around,this.force,this.camera)
-    this.riva.update(this.nature,around,this.force,this.camera)
+    if(!moscow){
+      this.crinale.update(d,this.view,around)
+      this.bridges.update(d,this.view,around)
+      this.tunnels.update(d,this.view,around)
+      this.soil.update(this.landscape,d)
+      this.ivy.update(this.nature,d,around)
+      this.sprigs.update(this.nature,around,this.force)
+      this.understory.update(this.nature,around,this.force,this.camera)
+      this.riva.update(this.nature,around,this.force,this.camera)
+    }
     const request=this.sunCache.begin(d,this.lightMark,this.scale,this.u.clock.value,this.force,still||!!orbit)
     this.sunCache.advance(this.u,d,this.u.clock.value,!!request)
     if(request)this.shadow(request)
-    this.basin.update(this.r,this.camera,this.force||this.prevView!==this.camIndex,!!orbit,this.view)
+    if(!moscow)this.basin.update(this.r,this.camera,this.force||this.prevView!==this.camIndex,!!orbit,this.view)
     // Puddles keep their world-space projection between refreshes.
     // Always refresh on cuts and every time the viewpoint changes abruptly.
     const reframe=this.force||this.prevView!==this.camIndex||!!orbit!==this.hadOrbit||

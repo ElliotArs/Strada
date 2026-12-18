@@ -3,7 +3,7 @@ import {resetRace,stepRace} from './race.js'
 import {paint} from './motor.js'
 import {setup,damp} from './chassis.js'
 import {barrierContact,vehicleContact} from './contact.js'
-import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
+import {moscow,LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'
 
 const {sin,cos,min,max,abs,sqrt,atan2,hypot}=Math
 const ahead=984,behind=660
@@ -13,15 +13,16 @@ function createCar(rng,d,dir){
   const id=Math.floor(rng()*3)
   const speed=15.71+rng()*7.45
   const variant=variantAt(id,d,dir)
+  const lane=moscow?1.875+3.75*Math.floor(rng()*4):null
   return {
-    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),
+    id,variant,d,sign:dir,lane,l:dir*(lane??(1.93+rng()*.164)),speed,tint:localTint(id,variant,Math.floor(rng()*8)),
     desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,
     wrecked:false,sideVel:0,yaw:0,rot:dir*speed*curve(d),steer:0,roll:0,pitch:0,
     engineDamage:0,tyreDamage:[0,0,0,0],
-    throttle:.16,targetSpeed:speed,targetLane:2.021*dir
+    throttle:.16,targetSpeed:speed,targetLane:(lane??2.021)*dir
   }
 }
-function spacing(rng,dir){return dir===1?334+rng()*235:460+rng()*313}
+function spacing(rng,dir){return moscow?73+rng()*95:dir===1?334+rng()*235:460+rng()*313}
 function stream(s,start){
   const rng=s.trafficRandom=random(4631+Math.floor(start/40))
   const list=s.traffic=[]
@@ -137,7 +138,7 @@ function plan(s){
       lane=max(lane,2.426)
     }
     t.targetSpeed=target
-    t.targetLane=lane*direction
+    t.targetLane=(t.lane??lane)*direction
   }
 }
 function passCandidate(s,blocked,grip){
