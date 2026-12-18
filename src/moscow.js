@@ -1,3 +1,4 @@
+import {pave} from './pavement.js'
 import {buildings,point,segments,nearestStreet} from './city-network.js'
 import * as T from 'three'
 import {common} from './light.js'
@@ -15,7 +16,7 @@ function texture(w,h,draw){
 }
 // Use the very same light rig, shadow atlas, atmospheric and rain uniforms
 // as the road and bodywork. The city owns no renderer or simulation.
-export function city(scene,u){
+export function city(scene,u,road){
   scene.plots=[]
   const station=(x,z)=>{
     let d=-z
@@ -85,7 +86,15 @@ export function city(scene,u){
   for(const [d,label] of districts)sign(d+96,label.toUpperCase())
   sign(end,'МОЖАЙСКОЕ ШОССЕ')
   for(let d=-100;d<end+600;d+=10){
-    if(d%40===0)box(0,d,-1.28,1450,1.5,54,0x73845b)
+    if(d%200===0){
+      // A flat verge just below the pavement. Consecutive slabs share a
+      // world-aligned edge even on tight bends at the edge of the map.
+      dummy.position.set(-200,61.20,-d)
+      dummy.rotation.set(0,0,0)
+      dummy.scale.set(2100,1.52,200)
+      dummy.updateMatrix()
+      batches.set('ground/'+d,{geom:cube,mat:stone,items:[[dummy.matrix.clone(),new T.Color(0x73845b)]]})
+    }
     for(const side of [-1,1]){
       const curb=roadPoint(d,side*17)
       if((nearestStreet(curb.x,curb.z)?.edge??99)<6)continue
@@ -138,30 +147,7 @@ export function city(scene,u){
     mesh.userData.station=d
     scene.add(mesh)
   }
-  // Decks and links are placed in world coordinates, not parallel to the avenue.
-  segments(({x,z,a,b,r,len,level,link})=>{
-    // All links share the driveable plane until elevation profiles are available.
-    const mx=(x+a)/2,mz=(z+b)/2,d=station(mx,mz)
-    const yaw=Math.atan2(x-a,b-z)
-    const place=(offset,y,width,height,color,length=len+.55)=>{
-      const key='street/'+Math.floor(d/240)
-      if(!batches.has(key))batches.set(key,{geom:cube,mat:stone,items:[]})
-      dummy.position.set(mx+offset*Math.cos(yaw),y,mz-offset*Math.sin(yaw))
-      dummy.rotation.set(0,yaw,0);dummy.scale.set(width,height,length);dummy.updateMatrix()
-      batches.get(key).items.push([dummy.matrix.clone(),new T.Color(color)])
-    }
-    const deck=61.986
-    place(0,deck-.22,r*2,.44,0x44464a,len+Math.min(r,2))
-    for(const side of [-1,1]){
-      place(side*(r-.22),deck+.006,.12,.01,0xd4cfc5)
-    }
-    if(r>3.4&&len>7)for(let i=3;i<len-2;i+=9){
-      const key='street/'+Math.floor(d/240)
-      dummy.position.set(x+(a-x)*i/len,deck+.01,z+(b-z)*i/len)
-      dummy.scale.set(.12,.012,3);dummy.updateMatrix()
-      batches.get(key).items.push([dummy.matrix.clone(),new T.Color(0xece7da)])
-    }
-  })
+  pave(scene,road,station)
   // Keep the decorative skyline clear of the expanded street network.
   function clear(d,l,r){
     const p=roadPoint(d,l)

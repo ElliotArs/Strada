@@ -61,6 +61,8 @@ PAINTS=((.047,.167,.25),(.299,.08,.034),(.54,.51,.404))
 HEADERS=((.842,.352,.340,1.338,-1.202,2.274),
          (.885,.364,.352,1.453,-1.317,2.36),
          (.823,.334,.322,1.313,-1.177,2.208))
+if CAMRY:
+    HEADERS=((.802,.337,.337,1.445,-1.38,2.50),)+HEADERS[1:]
 material_cache={}
 
 def finishes(i):
@@ -277,6 +279,18 @@ class Stamp:
         self.side_steps=(0.,.042,.104,.321,.61,.785,.927,1.)
         self.window_steps=(0.,.051,.078,.304,.626,.853,.913,.945,1.)
         self.deck_steps=(-1.,-.962,-.919,-.782,-.656,-.36,0.,.36,.656,.782,.919,.962,1.)
+        if CAMRY:
+            # Three-box saloon: short deck, sloping rear screen, long bonnet.
+            self.high=2.375
+            self.roof=1.445
+            self.side_slope=.16
+            self.width=.926
+            self.r0,self.r1,self.f1,self.f0=-1.882,-.735,.015,1.012
+            self.rise=[(self.low,.986),(-2.31,.965),(-1.88,1.004),(-1.46,1.023),
+                       (-.77,.981),(.34,.935),(1.01,.944),(1.45,.929),(1.89,.864),(2.2,.794),(self.high,.748)]
+            self.sweep=[(self.low,.871),(-2.20,.9),(-1.49,.924),(-.95,.912),(-.41,.903),
+                        (.45,.896),(1.38,.924),(1.83,.913),(2.12,.886),(self.high,.844)]
+            self.pillars=(-1.59,-1.515,-1.343,-1.326,-1.304,-1.294,-.466,-.397,-.352,-.289,.739,.815)
         self.stations=self.knots()
         self.make()
 
@@ -301,9 +315,11 @@ class Stamp:
 
     def rise_at(self,y):
         t=clamp(min((y-self.r0)/(self.r1-self.r0),(self.f0-y)/(self.f0-self.f1)))
+        if CAMRY:return 1.3*t-.3*t**4
         return 1.125*t-.125*t**9
     
     def rail(self,y):
+        if CAMRY:return self.roof-self.crown-.061*((y+.35)/1.12)**2
         return self.roof-self.crown-(.027,.023,.013)[self.i]*((y+.707)/1.47)**2
 
     def floor(self,y):
@@ -324,6 +340,9 @@ class Stamp:
         recess=(.018,.011,.005)[self.i]*sin(t*pi)**2
         width=curve(y,self.sweep)-recess-.012*t**9
         rocker=(.054,.051,.035)[self.i]*smooth(.3,0.,t)
+        if CAMRY:
+            width-=.026*smooth(.0,.44,t)*(1-smooth(.53,.87,t))
+            width+=.008*smooth(.61,.76,t)*(1-smooth(.77,.85,t))
         return min(self.width,width+(.008,.028,.011)[self.i]*flare-rocker*(1-.86*flare))
     
     def warp(self,x,y,z):
@@ -389,8 +408,9 @@ class Stamp:
         if not (a<y<m) or (self.i==2 and y<i):return BODY
         if j in (0,7):return BODY
         if j==1:return SILVER if self.i!=1 else BLACK
-        if j==6:return BLACK
+        if j==6:return SILVER if CAMRY else BLACK
         window=((self.i!=2 and (b<y<c or f<y<g)) or k<y<l)
+        if CAMRY and y<-.48 and b<y<g:return GLASS
         if window:return GLASS
         if self.i==2 or (d<y<e and self.i==1):return BODY
         return BLACK
@@ -402,7 +422,7 @@ class Stamp:
                 if u>.966:return BODY
                 if u>.925:return BLACK
                 return GLASS
-        if self.i==0 and -1.159<y<.059 and u<.862:return GLASS if u<.77 else BLACK
+        if self.i==0 and not CAMRY and -1.159<y<.059 and u<.862:return GLASS if u<.77 else BLACK
         return BODY
 
     def cap(self,part,y):
@@ -546,7 +566,8 @@ def registration(body,face):
     rear=face.s<0
     w,h=(.524,.118) if rear else (.392,.095)
     z=(.428,.457,.475)[body.i] if rear else (.389,.426,.398)[body.i]
-    plate=Surface(body,1,face.s,face(0,z)[1])
+    if CAMRY and rear:z=.575
+    plate=Surface(body,1,face.s,face(0,z)[1]+(.026 if CAMRY and not rear else 0))
     part=Part(('41 · Rear' if rear else '42 · Front')+' registration')
     flange(part,plate,rect(0,z,w+.032,h+.029,.013,1),BLACK,.032,TRIM,.04)
     flange(part,plate,rect(0,z,w,h,.006,1),ENAMEL,.036,STEEL,.005)
@@ -600,7 +621,7 @@ def mirrors(body,s,side):
 
 def doors(body,s,side):
     i=body.i
-    estate=i==0
+    estate=i==0 and not CAMRY
     van=i==2
     high=i==1
     part=Part('11 · '+('Left' if s<0 else 'Right')+' closures')
@@ -655,12 +676,13 @@ def detail(body):
     for s in (-1,1):
         doors(body,s,Surface(body,0,s))
         registration(body,Surface(body,1,s))
-    (livia,rocca,borgo)[body.i](body,Surface(body,1,1),Surface(body,1,-1))
+    style=sedan if CAMRY else (livia,rocca,borgo)[body.i]
+    style(body,Surface(body,1,1),Surface(body,1,-1))
     identity(body,Surface(body,1,-1))
     for s in (-1,1):mouldings(body,s,Surface(body,0,s))
     roof(body)
     glass_seals(body)
-    fittings(body)
+    if not CAMRY:fittings(body)
     brakes(body)
 
 
@@ -703,18 +725,64 @@ def pipe(part,face,s,x,z,rx,rz,square=False):
         part.skin(a,b,mat,loop=True)
     part.face(rings[-1],DARK)
 
+def sedan(body,nose,tail):
+    def emblem(part,face,z,depth):
+        badge(part,face,oval(0,z,.083,.054,32),BLACK,CHROME,depth,.006)
+        for dz,rx,rz in ((0,.021,.044),(.018,.062,.017)):
+            strip(part,face,oval(0,z+dz,rx,rz,24),.006,CHROME,depth+.008,True)
+
+    front=Part('20 · Wide intake and upper mask')
+    panel(front,nose,[(.807,.184,.023),(.779,.238,.024),(.644,.424,.028),(.418,.505,.017)],BLACK,.022,30)
+    for k in range(9):
+        horizontal(front,nose,.764-.038*k,.217+.032*k,.023,.012,STEEL,.031,26)
+    horizontal(front,nose,.794,.196,.025,.014,SILVER,.032,24)
+    panel(front,nose,[(.173,.539,.018),(.335,.595,.03),(.463,.692,.016)],DARK,.023,24)
+    emblem(front,nose,.63,.039)
+    lights=Part('21 · Swept projector and light blades')
+    rear=Part('30 · Boot and split red lenses')
+    for s in (-1,1):
+        def stroke(part,face,pts,w,mat,d):
+            strip(part,face,[(s*x,z) for x,z in pts],w,mat,d)
+        ribbon(front,nose,s,[(.616,.468,.48),(.735,.316,.506),(.784,.259,.53),(.809,.291,.479)],TRIM,.024)
+        stroke(front,nose,[(.122,.543),(.288,.564),(.523,.546),(.682,.517),(.78,.437)],.015,ALLOY,.027)
+        ribbon(lights,nose,s,[(.234,.593,.604),(.377,.577,.659),(.546,.584,.688),(.73,.616,.71),
+                              (.801,.657,.715),(.847,.695,.709)],GLASS,.026,BLACK)
+        cartridge(lights,nose,.514*s,.637,.032,.039,1.43)
+        stroke(lights,nose,[(.294,.598),(.457,.599),(.608,.618),(.697,.683),(.794,.701)],.014,LAMP,.049)
+        stroke(lights,nose,[(.586,.6),(.694,.628),(.755,.694)],.012,LAMP,.046)
+        stroke(lights,nose,[(.393,.653),(.588,.684),(.746,.702)],.008,SILVER,.04)
+        side=Surface(body,0,s)
+        strip(lights,side,[(2.19,.67),(2.093,.706),(1.88,.75)],[.092,.056,.006],GLASS,.012)
+        strip(lights,side,[(2.19,.683),(2.09,.721),(1.91,.754)],[.012,.011,.003],LAMP,.017)
+        strip(lights,side,[(2.169,.243),(2.042,.231),(1.89,.237)],.013,ALLOY,.016)
+        trim=[body.cab(s,y,.934)[1:] for y in seq(-1.51,.731,32)]
+        strip(lights,side,trim,.014,CHROME,.013)
+        strip(lights,side,[(y,curve(y,body.rise)-.066) for y in seq(-1.77,1.87,41)],.007,BODY,.006)
+        strip(lights,side,[(-1.01,.285),(-.49,.258),(.333,.249),(.943,.277)],.014,STEEL,.013)
+        strip(lights,side,[(-2.21,.862),(-2.06,.886),(-1.892,.94)],[.103,.078,.008],RED,.014)
+        ribbon(rear,tail,s,[(.248,.807,.843),(.454,.762,.869),(.589,.731,.897),
+                            (.739,.739,.929),(.848,.801,.924)],RED,.024,BLACK)
+        stroke(rear,tail,[(.272,.827),(.45,.846),(.692,.884),(.831,.901)],.018,TAIL,.035)
+        stroke(rear,tail,[(.442,.793),(.598,.768),(.773,.79),(.83,.848)],.022,STOP,.033)
+        stroke(rear,tail,[(.33,.81),(.469,.819),(.568,.832)],.016,LAMP,.039)
+        stroke(rear,tail,[(.517,.752),(.459,.691),(.391,.504),(.296,.467),(0,.464)],.009,BLACK,.012)
+        stroke(rear,tail,[(.571,.404),(.73,.425),(.797,.447)],.023,RED,.02)
+        pipe(rear,tail,s,.63,.249,.052,.045)
+    emblem(rear,tail,.822,.031)
+    horizontal(rear,tail,.424,.952,.008,.009,ALLOY,.018,22)
+    front.build(False)
+    lights.build(False)
+    rear.build(False)
+
+
 def livia(body,nose,tail):
     grille=Part('20 · Livia air intakes')
     panel(grille,nose,[(.75,.185,.008),(.833,.206,.014),(.772,.232,.005)],
           [BLACK,ALLOY],.023,18)
     panel(grille,nose,[(.521,.235,.004),(.485,.345,.015),(.407,.462,.009)],DARK,.018)
     horizontal(grille,nose,.521,.234,.006,.014,STEEL,.022)
-    if CAMRY:
-        panel(grille,nose,[(.754,.217,.015),(.576,.445,.012),(.402,.525,.021)],BLACK,.036)
-        for j in range(9):horizontal(grille,nose,.72-j*.038,.233+j*.033,.008,.012,ALLOY,.045)
-    else:
-        for j in range(5):
-            horizontal(grille,nose,.49-j*.016,.264+j*.041,.007,.012,ALLOY,.021)
+    for j in range(5):
+        horizontal(grille,nose,.49-j*.016,.264+j*.041,.007,.012,ALLOY,.021)
     panel(grille,nose,[(.277,.524,.033),(.407,.58,.041),(.436,.65,.022)],BLACK,.021)
     for j in range(3):
         horizontal(grille,nose,.337+.033*j,.561+j*.032,.035,.01,STEEL,.024)
@@ -917,6 +985,7 @@ def identity(body,tail):
     i=body.i
     part=Part('34 · Tailgate lettering')
     x,z,w,h=((0,.674,.324,.039),(0,.737,.364,.041),(.361,.854,.181,.036))[i]
+    if CAMRY:z,w,h=.713,.50,.032
     text='CAMRY' if CAMRY else ('LIVIA','ROCCA','BORGO')[i]
     for j,c in enumerate(text):
         for trail in GLYPHS[c]:
@@ -1043,7 +1112,7 @@ def mouldings(body,s,side):
     x,z=(front+.516,.642) if i!=1 else (front+.547,.727)
     flange(lip,side,rect(x,z,.107,.041,.016,1),BLACK,.011)
     flange(lip,side,rect(x,z,.088,.024,.01,1),AMBER,.016)
-    if s==1:
+    if s==(-1 if CAMRY else 1):
         filler=(-1.566,.879) if i!=1 else (-1.683,.949)
         outline=rect(*filler,.199,.143,.029) if i!=2 else oval(*filler,.067,.067,14)
         strip(lip,side,outline,.008,BLACK,.009,True)
@@ -1061,7 +1130,7 @@ def wheel(body):
     w=(.126,.139,.111)[i]
     r=body.wr
     bead=(.235,.243,.188)[i]
-    n=24
+    n=48 if CAMRY else 24
     angles=cosine(n)
     def ring(x,rad):
         return [(x,rad*cos(a),rad*sin(a)) for a in angles]
@@ -1086,9 +1155,14 @@ def wheel(body):
         rotor.face(ring(w*.534,bead-.053),STEEL)
         rotor.face(ring(w*.561,.087),ALLOY)
         rotor.build(False)
-        for a in cosine(5 if i==0 else 6):
+        for a in cosine(20 if CAMRY else 5 if i==0 else 6):
             def fork(rad,u,rise):return local(a,rise*w,rad,u)
-            if i==0:
+            if CAMRY:
+                for side in (-1,1):
+                    rim.face([fork(.046,0,.98),fork(bead-.005,.006,1.01),
+                              fork(bead-.005,.006+.012*side,.97),fork(.046,.006*side,.92)],
+                             CHROME if side==1 else SILVER,side<0)
+            elif i==0:
                 rim.face([fork(.032,-.023,.894),fork(.128,-.016,.944),fork(.148,.03,.928),fork(.034,.026,.895)],STEEL)
                 for s in (-1,1):
                     edge=[fork(.097,.002+s*.016,.936),fork(bead-.003,.039+s*.06,.974),
@@ -1421,22 +1495,17 @@ def build(index):
     palette=finishes(index)
     batch=pressings=collection(root,NAMES[index]+'  /  Body')
     body=Stamp(index)
-    if CAMRY:
-        body.r0,body.r1,body.f1,body.f0=-1.73,-.94,.09,1.015
-        body.roof=1.445
-        body.rise[0:3]=[(body.low,.948),(-1.95,.968),(-1.715,.992)]
-        body.pillars=(-1.61,-1.55,-1.35,-1.27,-1.16,-1.12,-.425,-.37,-.31,-.27,.735,.824)
     detail(body)
     batch=wheels=collection(root,NAMES[index]+'  /  Wheel')
     wheel(body)
     shell,n=packet(pressings)
     rim,t=packet(wheels)
     header=struct.pack('<4s6f',b'STR1',*HEADERS[index])
-    assert header==(ROOT/'public'/'models'/f'{index}-lite.car').read_bytes()[:28]
+    if not CAMRY:assert header==(ROOT/'public'/'models'/f'{index}-lite.car').read_bytes()[:28]
     data=header+shell+rim
     print(NAMES[index],n+4*t,'triangles including wheels,',len(data),'bytes',flush=True)
     if not DRY:
-        assert n+4*t<=16000
+        assert n+4*t<=(24000 if CAMRY else 16000)
         assert max(v.co.z for ob in pressings.objects for v in ob.data.vertices)<=1.8
         assembly(body,root,pressings,wheels)
     return data

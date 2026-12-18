@@ -25,6 +25,15 @@ test('Moscow uses Strada Drive, Motor, garage and traffic on the full road',asyn
     const body=await vehicleData(car.model??slot)
     const model=new Motor(body,u,common,car.tint,base)
     assert.equal(model.rims.length,4)
+    if(car.model==='camry'){
+      assert.ok(Math.abs(body.rear-body.front-2.825)<.001)
+      const {position,finish}=body.body.attributes
+      let lastGlass=0
+      for(let j=0;j<position.count;j++){
+        if(finish.getX(j)===1&&position.getY(j)>.98)lastGlass=Math.max(lastGlass,position.getZ(j))
+      }
+      assert.ok(body.tail-lastGlass>.5,'Sedan must have a separate boot behind the rear glass')
+    }
     assert.ok(model.params.probe===u.probe)
     for(const section of sections){
       s.reset(section.start,'drive')
@@ -54,12 +63,22 @@ test('City geometry uses the original material, light rig, and continuous road',
   }
   globalThis.document={createElement:()=>({getContext:()=>({fillRect(){},strokeRect(){},fillText(){}})})}
   const group=new T.Group()
-  city(group,rig.u)
+  city(group,rig.u,materials.road)
+  const streets=group.children.filter(m=>m.name==='city-asphalt')
+  assert.ok(streets.length>=28)
+  for(const mesh of streets){
+    assert.equal(mesh.material,materials.road)
+    const g=mesh.geometry
+    g.computeBoundingBox()
+    assert.ok(g.boundingBox.min.y>61.99&&g.boundingBox.max.y<=62)
+    for(const index of g.index.array)assert.ok(index<g.attributes.position.count)
+  }
   assert.ok(group.plots.length>100)
   for(const mesh of group.children){
     assert.equal(mesh.material.uniforms.sun,rig.u.sun)
-    mesh.computeBoundingSphere()
-    assert.ok(Number.isFinite(mesh.boundingSphere.radius))
+    const target=mesh.isInstancedMesh?mesh:mesh.geometry
+    target.computeBoundingSphere()
+    assert.ok(Number.isFinite(target.boundingSphere.radius))
   }
 })
 

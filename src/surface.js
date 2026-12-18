@@ -98,6 +98,8 @@ void main(){
   v/=dist;
   float lane=abs(coord.x);
   ${moscow?'lane=lane<15.5?abs(mod(lane+1.875,3.75)-1.875):lane-12.;':''}
+  bool cityStreet=paint.b<-.5;
+  if(cityStreet)lane=1.875;
   float d=coord.y;
   vec2 uv=vec2(coord.x,d);
   if(passId>1.5){
@@ -107,6 +109,7 @@ void main(){
     vec4 rainTex=texture2D(weather,uv*vec2(.087,.071));
     vec3 pavement=vec3(.305,.3,.296)+(chipTex.b-.5)*.212;
     float mark=step(abs(lane-3.937),.057)+step(lane,.057)*step(abs(mod(d+5.,9.)-4.5),1.71);
+    if(cityStreet)mark=step(.5,-paint.g);
     pavement+=vec3(.349,.332,.312)*mark;
     pavement*=1.-rainTex.g*.378*damp;
     pavement*=bounce*.974+keyLight*.379*surfaceLight(P,norm);
@@ -152,12 +155,13 @@ void main(){
   float edge=1.-smoothstep(.049-fw*.52,.06+fw*.54,abs(x-3.937));
   float stripe=1.-smoothstep(.05-fw*.45,.062+fw*.57,x);
   float lines=max(edge,stripe*broken);
+  if(cityStreet)lines=step(.5,-paint.g);
   lines*=smoothstep(-.44,-.16,fine+.41*large-top.a*.57);
   base=mix(base,vec3(.812,.79,.719)+grain*.29,lines*.83);
   // Depth and footprint of the deck combs are tied to the same bay
   // survey used for axle impulses and the two close-spaced audio taps.
   float spanAA=clamp(fwidth(d),.001,.53);
-  if(timedRun>.5){
+  if(timedRun>.5&&!cityStreet){
     // Timing transponders read the centre of each stripe. Scrub away a
     // little of the temporary chalk on the same wheel tracks as the road.
     float split=abs(d-round(d/4000.)*4000.);

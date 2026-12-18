@@ -192,7 +192,7 @@ export class Renderer {
     if(moscow){
       for(const source of [crinale,observatory,timing,villages,bridges,basin,tunnels,funivia,stella,this.riva,ivy,sprigs,cascade,understory])source.root.removeFromParent()
       this.city=new T.Group()
-      city(this.city,this.u)
+      city(this.city,this.u,this.materials.road)
       this.scene.add(this.city)
     }
     this.shadowCamera=new T.OrthographicCamera(-55,55,33,-33,1,238)
