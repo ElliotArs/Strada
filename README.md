@@ -1,5 +1,7 @@
 # STRADA · Passo Sera
 
+**[Москва · Кутузовский проспект — 8,3 км](https://strada-911.glovedchalet5.chatgpt.site/?map=moscow)** · WASD / стрелки · C — камера · R — заново · Esc — пауза
+
 **[Play Strada with Porsche 911 Carrera](https://strada-911.glovedchalet5.chatgpt.site/)** · [Quick start](#development) · [Film notes](FILMS.md) · [MIT license](LICENSE)
 
 [![Verona Corsa 6S driving through the forest in Strada](media/Strada.png)](https://strada-911.glovedchalet5.chatgpt.site/)
